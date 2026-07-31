@@ -17,7 +17,6 @@ public class FtpClientEx : MavlinkMicroserviceClient, IFtpClientEx
 {
     private readonly ILogger _logger;
     private readonly ObservableDictionary<string, IFtpEntry> _entryCache;
-    private static readonly TimeSpan DefaultBurstTimeout = TimeSpan.FromSeconds(5);
 
     public FtpClientEx(IFtpClient client)
         : base(MavlinkFtpHelper.FtpMicroserviceExName, client.Identity, client.Core)
@@ -209,21 +208,38 @@ public class FtpClientEx : MavlinkMicroserviceClient, IFtpClientEx
         CancellationToken cancel = default
     )
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
         cancel.ThrowIfCancellationRequested();
-        var existingEntries = _entryCache
-            .Where(entry => entry.Value.Path.StartsWith(path, StringComparison.OrdinalIgnoreCase))
-            .Select(entry => entry.Value.Path)
-            .ToList();
-
-        foreach (var entryPath in existingEntries)
-        {
-            _entryCache.Remove(entryPath);
-        }
 
         var currentEntry = MavlinkFtpHelper.CreateFtpDirectoryFromPath(path);
+        var listedEntries = await ListEntries(currentEntry.Path, cancel).ConfigureAwait(false);
+
+        RemoveCachedSubtree(currentEntry.Path);
+
+        MaterializeParents(currentEntry);
         _entryCache.Add(currentEntry.Path, currentEntry);
+        foreach (var entry in listedEntries)
+        {
+            _entryCache.Add(entry.Path, entry);
+        }
+
+        if (recursive)
+        {
+            foreach (var item in listedEntries.Where(entry => entry.Type == FtpEntryType.Directory))
+            {
+                await Refresh(item.Path, recursive, cancel).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task<IReadOnlyCollection<IFtpEntry>> ListEntries(
+        string directoryPath,
+        CancellationToken cancel
+    )
+    {
+        // keyed by path: a listing that shifts between pages must not produce duplicates
+        var listedEntries = new Dictionary<string, IFtpEntry>();
         var offset = 0U;
-        var parsedItems = new List<IFtpEntry>();
         var array = ArrayPool<char>.Shared.Rent(
             MavlinkFtpHelper.FtpEncoding.GetMaxCharCount(MavlinkFtpHelper.MaxDataSize)
         );
@@ -234,21 +250,22 @@ public class FtpClientEx : MavlinkMicroserviceClient, IFtpClientEx
                 cancel.ThrowIfCancellationRequested();
                 try
                 {
-                    byte charSize;
-                    if (MavlinkFtpHelper.IsRootPath(path))
+                    var charSize = await Base.ListDirectory(directoryPath, offset, array, cancel)
+                        .ConfigureAwait(false);
+                    // every record ('D', 'F' or skipped 'S') is null-terminated and advances the server-side offset
+                    var recordCount = (uint)
+                        array.AsSpan(0, charSize).Count(MavlinkFtpHelper.PathSeparator);
+                    if (recordCount == 0)
                     {
-                        // special case for the root path: we don't need to trim '/' on the root path
-                        charSize = await Base.ListDirectory(path, offset, array, cancel).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        if (path.StartsWith(Path.DirectorySeparatorChar))
-                            path = path.TrimStart(Path.DirectorySeparatorChar);
-                        charSize = await Base.ListDirectory(path, offset, array, cancel).ConfigureAwait(false);
+                        break;
                     }
 
-                    var seq = new ReadOnlySequence<char>(array, 0, charSize);
-                    offset += ParseEntries(currentEntry.Path, seq, parsedItems);
+                    ParseEntries(
+                        directoryPath,
+                        new ReadOnlySequence<char>(array, 0, charSize),
+                        listedEntries
+                    );
+                    offset += recordCount;
                 }
                 catch (FtpNackEndOfFileException)
                 {
@@ -261,37 +278,34 @@ public class FtpClientEx : MavlinkMicroserviceClient, IFtpClientEx
             ArrayPool<char>.Shared.Return(array);
         }
 
-        if (recursive)
-        {
-            foreach (var item in parsedItems)
-            {
-                await Refresh(item.Path, recursive, cancel).ConfigureAwait(false);
-            }
-        }
+        return listedEntries.Values;
     }
 
-    private uint ParseEntries(
+    private void MaterializeParents(IFtpEntry entry)
+    {
+        var parentPath = entry.ParentPath;
+        while (!string.IsNullOrEmpty(parentPath) && !_entryCache.ContainsKey(parentPath))
+        {
+            var parent = MavlinkFtpHelper.CreateFtpDirectoryFromPath(parentPath);
+            _entryCache.Add(parent.Path, parent);
+            parentPath = parent.ParentPath;
+        }
+    }
+    
+    private static void ParseEntries(
         string parentPath,
         ReadOnlySequence<char> data,
-        List<IFtpEntry> parsedDirectoryItems
+        Dictionary<string, IFtpEntry> listedEntries
     )
     {
         var rdr = new SequenceReader<char>(data);
-        var count = 0U;
         while (MavlinkFtpHelper.ParseFtpEntry(ref rdr, parentPath, out var entry))
         {
-            count++;
             Debug.Assert(entry != null);
             if (MavlinkFtpHelper.IgnorePaths.Contains(entry.Name))
                 continue;
-            _entryCache.Add(entry.Path, entry);
-            if (entry.Type == FtpEntryType.Directory)
-            {
-                parsedDirectoryItems.Add(entry);
-            }
+            listedEntries[entry.Path] = entry;
         }
-
-        return count;
     }
 
     public async Task DownloadFile(
@@ -464,43 +478,25 @@ public class FtpClientEx : MavlinkMicroserviceClient, IFtpClientEx
     
     public async Task RemoveDirectory(
         string path,
-        bool recursive = false,
+        bool recursive = true,
         CancellationToken cancel = default)
     {
-        ArgumentNullException.ThrowIfNull(path);
-        MavlinkFtpHelper.CheckFolderPath(path);
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
         cancel.ThrowIfCancellationRequested();
+
+        var canonicalPath = MavlinkFtpHelper.CreateFtpDirectoryFromPath(path).Path;
+        MavlinkFtpHelper.CheckFolderPath(canonicalPath);
 
         if (recursive)
         {
-            await RemoveDirectoryRecursive(path).ConfigureAwait(false);
-        }
-        else
-        {
-            await Base.RemoveDirectory(path, cancel).ConfigureAwait(false);
-            _entryCache.Remove(path);
-        }
-
-        _logger.LogInformation("Directory removed: {Path}", path);
-        return;
-
-        async Task RemoveDirectoryRecursive(string dirPath)
-        {
-            await Refresh(dirPath, recursive: false, cancel).ConfigureAwait(false);
-
-            var children = _entryCache
-                .Where(kv => kv.Value.ParentPath == dirPath)
-                .Select(kv => kv.Value)
-                .ToList();
-
-            foreach (var child in children)
+            foreach (var child in await ListEntries(canonicalPath, cancel).ConfigureAwait(false))
             {
                 cancel.ThrowIfCancellationRequested();
 
                 switch (child.Type)
                 {
                     case FtpEntryType.Directory:
-                        await RemoveDirectoryRecursive(child.Path).ConfigureAwait(false);
+                        await RemoveDirectory(child.Path, recursive, cancel).ConfigureAwait(false);
                         break;
                     case FtpEntryType.File:
                         await Base.RemoveFile(child.Path, cancel).ConfigureAwait(false);
@@ -511,9 +507,22 @@ public class FtpClientEx : MavlinkMicroserviceClient, IFtpClientEx
                         break;
                 }
             }
+        }
 
-            await Base.RemoveDirectory(dirPath, cancel).ConfigureAwait(false);
-            _entryCache.Remove(dirPath);
+        await Base.RemoveDirectory(canonicalPath, cancel).ConfigureAwait(false);
+        RemoveCachedSubtree(canonicalPath);
+        _logger.LogInformation("Directory removed: {Path}", path);
+    }
+
+    private void RemoveCachedSubtree(string canonicalPath)
+    {
+        var staleKeys = _entryCache
+            .Select(kv => kv.Key)
+            .Where(key => key.StartsWith(canonicalPath, StringComparison.Ordinal))
+            .ToList();
+        foreach (var key in staleKeys)
+        {
+            _entryCache.Remove(key);
         }
     }
 
