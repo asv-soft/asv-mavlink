@@ -17,7 +17,6 @@ public class FtpClientEx : MavlinkMicroserviceClient, IFtpClientEx
 {
     private readonly ILogger _logger;
     private readonly ObservableDictionary<string, IFtpEntry> _entryCache;
-    private static readonly TimeSpan DefaultBurstTimeout = TimeSpan.FromSeconds(5);
 
     public FtpClientEx(IFtpClient client)
         : base(MavlinkFtpHelper.FtpMicroserviceExName, client.Identity, client.Core)
@@ -29,6 +28,200 @@ public class FtpClientEx : MavlinkMicroserviceClient, IFtpClientEx
 
     public IFtpClient Base { get; }
     public IReadOnlyObservableDictionary<string, IFtpEntry> Entries => _entryCache;
+
+    public async Task Refresh(
+        string path,
+        bool recursive = true,
+        CancellationToken cancel = default
+    )
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        cancel.ThrowIfCancellationRequested();
+
+        var currentEntry = MavlinkFtpHelper.CreateFtpDirectoryFromPath(path);
+        var listedEntries = await ListEntries(currentEntry.Path, cancel).ConfigureAwait(false);
+
+        RemoveCachedSubtree(currentEntry.Path);
+
+        MaterializeParents(currentEntry);
+        _entryCache.Add(currentEntry.Path, currentEntry);
+        foreach (var entry in listedEntries)
+        {
+            _entryCache.Add(entry.Path, entry);
+        }
+
+        if (recursive)
+        {
+            foreach (var item in listedEntries.Where(entry => entry.Type == FtpEntryType.Directory))
+            {
+                await Refresh(item.Path, recursive, cancel).ConfigureAwait(false);
+            }
+        }
+    }
+
+    public async Task RemoveDirectory(
+        string path,
+        bool recursive = true,
+        CancellationToken cancel = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        cancel.ThrowIfCancellationRequested();
+
+        var canonicalPath = MavlinkFtpHelper.CreateFtpDirectoryFromPath(path).Path;
+        MavlinkFtpHelper.CheckFolderPath(canonicalPath);
+
+        if (recursive)
+        {
+            foreach (var child in await ListEntries(canonicalPath, cancel).ConfigureAwait(false))
+            {
+                cancel.ThrowIfCancellationRequested();
+
+                switch (child.Type)
+                {
+                    case FtpEntryType.Directory:
+                        await RemoveDirectory(child.Path, recursive, cancel).ConfigureAwait(false);
+                        break;
+                    case FtpEntryType.File:
+                        await Base.RemoveFile(child.Path, cancel).ConfigureAwait(false);
+                        _entryCache.Remove(child.Path);
+                        break;
+                    default:
+                        _logger.LogWarning("Unknown FTP entry type: {Type}", child.Type);
+                        break;
+                }
+            }
+        }
+
+        await Base.RemoveDirectory(canonicalPath, cancel).ConfigureAwait(false);
+        RemoveCachedSubtree(canonicalPath);
+        _logger.LogInformation("Directory removed: {Path}", path);
+    }
+
+    public async Task DownloadFile(
+        string filePath,
+        IBufferWriter<byte> bufferToSave,
+        IProgress<double>? progress = null,
+        byte partSize = MavlinkFtpHelper.MaxDataSize,
+        CancellationToken cancel = default
+    )
+    {
+        cancel.ThrowIfCancellationRequested();
+        progress ??= new Progress<double>();
+        var file = await Base.OpenFileRead(filePath, cancel).ConfigureAwait(false);
+        var skip = 0;
+        if (partSize > MavlinkFtpHelper.MaxDataSize)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(partSize),
+                $"Max data size is {MavlinkFtpHelper.MaxDataSize}"
+            );
+        }
+
+        if (partSize == 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(partSize),
+                "Part size must be greater than 0"
+            );
+        }
+
+        var take = partSize;
+        progress.Report(0);
+        try
+        {
+            while (file.Size > skip)
+            {
+                cancel.ThrowIfCancellationRequested();
+                if (file.Size - skip < take)
+                {
+                    take = (byte)(file.Size - skip);
+                }
+
+                var request = new ReadRequest(file.Session, (uint)skip, take);
+                try
+                {
+                    var result = await Base.ReadFile(request, bufferToSave, cancel)
+                        .ConfigureAwait(false);
+                    skip += result.ReadCount;
+                    progress.Report((double)skip / file.Size);
+                }
+                catch (FtpNackEndOfFileException)
+                {
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            await Base.TerminateSession(file.Session, cancel).ConfigureAwait(false);
+        }
+    }
+
+    public async Task DownloadFile(
+        string filePath,
+        Stream streamToSave,
+        IProgress<double>? progress = null,
+        byte partSize = MavlinkFtpHelper.MaxDataSize,
+        CancellationToken cancel = default
+    )
+    {
+        cancel.ThrowIfCancellationRequested();
+        progress ??= new Progress<double>();
+        var file = await Base.OpenFileRead(filePath, cancel).ConfigureAwait(false);
+
+        var skip = 0;
+        if (partSize > MavlinkFtpHelper.MaxDataSize)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(partSize),
+                $"Max data size is {MavlinkFtpHelper.MaxDataSize}"
+            );
+        }
+
+        if (partSize == 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(partSize),
+                "Part size must be greater than 0"
+            );
+        }
+
+        var take = partSize;
+        progress.Report(0);
+        var buffer = ArrayPool<byte>.Shared.Rent(MavlinkFtpHelper.MaxDataSize);
+        try
+        {
+            while (file.Size > skip)
+            {
+                cancel.ThrowIfCancellationRequested();
+                if (file.Size - skip < take)
+                {
+                    take = (byte)(file.Size - skip);
+                }
+
+                var request = new ReadRequest(file.Session, (uint)skip, take);
+                try
+                {
+                    var mem = new Memory<byte>(buffer, 0, take);
+                    var result = await Base.ReadFile(request, mem, cancel).ConfigureAwait(false);
+                    await streamToSave
+                        .WriteAsync(new ReadOnlyMemory<byte>(buffer, 0, result.ReadCount), cancel)
+                        .ConfigureAwait(false);
+                    skip += result.ReadCount;
+                    progress.Report((double)skip / file.Size);
+                }
+                catch (FtpNackEndOfFileException)
+                {
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+            await Base.TerminateSession(file.Session, cancel).ConfigureAwait(false);
+        }
+    }
 
     public async Task<int> BurstDownloadFile(
         string filePath,
@@ -203,223 +396,6 @@ public class FtpClientEx : MavlinkMicroserviceClient, IFtpClientEx
         }
     }
 
-    public async Task Refresh(
-        string path,
-        bool recursive = true,
-        CancellationToken cancel = default
-    )
-    {
-        cancel.ThrowIfCancellationRequested();
-        var existingEntries = _entryCache
-            .Where(entry => entry.Value.Path.StartsWith(path, StringComparison.OrdinalIgnoreCase))
-            .Select(entry => entry.Value.Path)
-            .ToList();
-
-        foreach (var entryPath in existingEntries)
-        {
-            _entryCache.Remove(entryPath);
-        }
-
-        var currentEntry = MavlinkFtpHelper.CreateFtpDirectoryFromPath(path);
-        _entryCache.Add(currentEntry.Path, currentEntry);
-        var offset = 0U;
-        var parsedItems = new List<IFtpEntry>();
-        var array = ArrayPool<char>.Shared.Rent(
-            MavlinkFtpHelper.FtpEncoding.GetMaxCharCount(MavlinkFtpHelper.MaxDataSize)
-        );
-        try
-        {
-            while (true)
-            {
-                cancel.ThrowIfCancellationRequested();
-                try
-                {
-                    byte charSize;
-                    if (MavlinkFtpHelper.IsRootPath(path))
-                    {
-                        // special case for the root path: we don't need to trim '/' on the root path
-                        charSize = await Base.ListDirectory(path, offset, array, cancel).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        if (path.StartsWith(Path.DirectorySeparatorChar))
-                            path = path.TrimStart(Path.DirectorySeparatorChar);
-                        charSize = await Base.ListDirectory(path, offset, array, cancel).ConfigureAwait(false);
-                    }
-
-                    var seq = new ReadOnlySequence<char>(array, 0, charSize);
-                    offset += ParseEntries(currentEntry.Path, seq, parsedItems);
-                }
-                catch (FtpNackEndOfFileException)
-                {
-                    break;
-                }
-            }
-        }
-        finally
-        {
-            ArrayPool<char>.Shared.Return(array);
-        }
-
-        if (recursive)
-        {
-            foreach (var item in parsedItems)
-            {
-                await Refresh(item.Path, recursive, cancel).ConfigureAwait(false);
-            }
-        }
-    }
-
-    private uint ParseEntries(
-        string parentPath,
-        ReadOnlySequence<char> data,
-        List<IFtpEntry> parsedDirectoryItems
-    )
-    {
-        var rdr = new SequenceReader<char>(data);
-        var count = 0U;
-        while (MavlinkFtpHelper.ParseFtpEntry(ref rdr, parentPath, out var entry))
-        {
-            count++;
-            Debug.Assert(entry != null);
-            if (MavlinkFtpHelper.IgnorePaths.Contains(entry.Name))
-                continue;
-            _entryCache.Add(entry.Path, entry);
-            if (entry.Type == FtpEntryType.Directory)
-            {
-                parsedDirectoryItems.Add(entry);
-            }
-        }
-
-        return count;
-    }
-
-    public async Task DownloadFile(
-        string filePath,
-        IBufferWriter<byte> bufferToSave,
-        IProgress<double>? progress = null,
-        byte partSize = MavlinkFtpHelper.MaxDataSize,
-        CancellationToken cancel = default
-    )
-    {
-        cancel.ThrowIfCancellationRequested();
-        progress ??= new Progress<double>();
-        var file = await Base.OpenFileRead(filePath, cancel).ConfigureAwait(false);
-        var skip = 0;
-        if (partSize > MavlinkFtpHelper.MaxDataSize)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(partSize),
-                $"Max data size is {MavlinkFtpHelper.MaxDataSize}"
-            );
-        }
-
-        if (partSize == 0)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(partSize),
-                "Part size must be greater than 0"
-            );
-        }
-
-        var take = partSize;
-        progress.Report(0);
-        try
-        {
-            while (file.Size > skip)
-            {
-                cancel.ThrowIfCancellationRequested();
-                if (file.Size - skip < take)
-                {
-                    take = (byte)(file.Size - skip);
-                }
-
-                var request = new ReadRequest(file.Session, (uint)skip, take);
-                try
-                {
-                    var result = await Base.ReadFile(request, bufferToSave, cancel)
-                        .ConfigureAwait(false);
-                    skip += result.ReadCount;
-                    progress.Report((double)skip / file.Size);
-                }
-                catch (FtpNackEndOfFileException)
-                {
-                    break;
-                }
-            }
-        }
-        finally
-        {
-            await Base.TerminateSession(file.Session, cancel).ConfigureAwait(false);
-        }
-    }
-
-    public async Task DownloadFile(
-        string filePath,
-        Stream streamToSave,
-        IProgress<double>? progress = null,
-        byte partSize = MavlinkFtpHelper.MaxDataSize,
-        CancellationToken cancel = default
-    )
-    {
-        cancel.ThrowIfCancellationRequested();
-        progress ??= new Progress<double>();
-        var file = await Base.OpenFileRead(filePath, cancel).ConfigureAwait(false);
-
-        var skip = 0;
-        if (partSize > MavlinkFtpHelper.MaxDataSize)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(partSize),
-                $"Max data size is {MavlinkFtpHelper.MaxDataSize}"
-            );
-        }
-
-        if (partSize == 0)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(partSize),
-                "Part size must be greater than 0"
-            );
-        }
-
-        var take = partSize;
-        progress.Report(0);
-        var buffer = ArrayPool<byte>.Shared.Rent(MavlinkFtpHelper.MaxDataSize);
-        try
-        {
-            while (file.Size > skip)
-            {
-                cancel.ThrowIfCancellationRequested();
-                if (file.Size - skip < take)
-                {
-                    take = (byte)(file.Size - skip);
-                }
-
-                var request = new ReadRequest(file.Session, (uint)skip, take);
-                try
-                {
-                    var mem = new Memory<byte>(buffer, 0, take);
-                    var result = await Base.ReadFile(request, mem, cancel).ConfigureAwait(false);
-                    await streamToSave
-                        .WriteAsync(new ReadOnlyMemory<byte>(buffer, 0, result.ReadCount), cancel)
-                        .ConfigureAwait(false);
-                    skip += result.ReadCount;
-                    progress.Report((double)skip / file.Size);
-                }
-                catch (FtpNackEndOfFileException)
-                {
-                    break;
-                }
-            }
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
-            await Base.TerminateSession(file.Session, cancel).ConfigureAwait(false);
-        }
-    }
-
     public async Task UploadFile(
         string filePath,
         Stream streamToUpload,
@@ -461,59 +437,90 @@ public class FtpClientEx : MavlinkMicroserviceClient, IFtpClientEx
             await Base.TerminateSession(session, cancel).ConfigureAwait(false);
         }
     }
-    
-    public async Task RemoveDirectory(
-        string path,
-        bool recursive = false,
-        CancellationToken cancel = default)
+
+    private async Task<IReadOnlyCollection<IFtpEntry>> ListEntries(
+        string directoryPath,
+        CancellationToken cancel
+    )
     {
-        ArgumentNullException.ThrowIfNull(path);
-        MavlinkFtpHelper.CheckFolderPath(path);
-        cancel.ThrowIfCancellationRequested();
-
-        if (recursive)
+        var listedEntries = new Dictionary<string, IFtpEntry>();
+        var offset = 0U;
+        var array = ArrayPool<char>.Shared.Rent(
+            MavlinkFtpHelper.FtpEncoding.GetMaxCharCount(MavlinkFtpHelper.MaxDataSize)
+        );
+        try
         {
-            await RemoveDirectoryRecursive(path).ConfigureAwait(false);
-        }
-        else
-        {
-            await Base.RemoveDirectory(path, cancel).ConfigureAwait(false);
-            _entryCache.Remove(path);
-        }
-
-        _logger.LogInformation("Directory removed: {Path}", path);
-        return;
-
-        async Task RemoveDirectoryRecursive(string dirPath)
-        {
-            await Refresh(dirPath, recursive: false, cancel).ConfigureAwait(false);
-
-            var children = _entryCache
-                .Where(kv => kv.Value.ParentPath == dirPath)
-                .Select(kv => kv.Value)
-                .ToList();
-
-            foreach (var child in children)
+            while (true)
             {
                 cancel.ThrowIfCancellationRequested();
-
-                switch (child.Type)
+                try
                 {
-                    case FtpEntryType.Directory:
-                        await RemoveDirectoryRecursive(child.Path).ConfigureAwait(false);
+                    var charSize = await Base.ListDirectory(directoryPath, offset, array, cancel)
+                        .ConfigureAwait(false);
+                    var recordCount = (uint)
+                        array.AsSpan(0, charSize).Count(MavlinkFtpHelper.PathSeparator);
+                    if (recordCount == 0)
+                    {
                         break;
-                    case FtpEntryType.File:
-                        await Base.RemoveFile(child.Path, cancel).ConfigureAwait(false);
-                        _entryCache.Remove(child.Path);
-                        break;
-                    default:
-                        _logger.LogWarning("Unknown FTP entry type: {Type}", child.Type);
-                        break;
+                    }
+
+                    ParseEntries(
+                        directoryPath,
+                        new ReadOnlySequence<char>(array, 0, charSize),
+                        listedEntries
+                    );
+                    offset += recordCount;
+                }
+                catch (FtpNackEndOfFileException)
+                {
+                    break;
                 }
             }
+        }
+        finally
+        {
+            ArrayPool<char>.Shared.Return(array);
+        }
 
-            await Base.RemoveDirectory(dirPath, cancel).ConfigureAwait(false);
-            _entryCache.Remove(dirPath);
+        return listedEntries.Values;
+    }
+
+    private static void ParseEntries(
+        string parentPath,
+        ReadOnlySequence<char> data,
+        Dictionary<string, IFtpEntry> listedEntries
+    )
+    {
+        var rdr = new SequenceReader<char>(data);
+        while (MavlinkFtpHelper.ParseFtpEntry(ref rdr, parentPath, out var entry))
+        {
+            Debug.Assert(entry != null);
+            if (MavlinkFtpHelper.IgnorePaths.Contains(entry.Name))
+                continue;
+            listedEntries[entry.Path] = entry;
+        }
+    }
+
+    private void RemoveCachedSubtree(string canonicalPath)
+    {
+        var staleKeys = _entryCache
+            .Select(kv => kv.Key)
+            .Where(key => key.StartsWith(canonicalPath, StringComparison.Ordinal))
+            .ToList();
+        foreach (var key in staleKeys)
+        {
+            _entryCache.Remove(key);
+        }
+    }
+
+    private void MaterializeParents(IFtpEntry entry)
+    {
+        var parentPath = entry.ParentPath;
+        while (!string.IsNullOrEmpty(parentPath) && !_entryCache.ContainsKey(parentPath))
+        {
+            var parent = MavlinkFtpHelper.CreateFtpDirectoryFromPath(parentPath);
+            _entryCache.Add(parent.Path, parent);
+            parentPath = parent.ParentPath;
         }
     }
 
