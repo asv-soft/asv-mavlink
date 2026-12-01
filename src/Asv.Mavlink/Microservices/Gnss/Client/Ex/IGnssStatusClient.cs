@@ -10,11 +10,9 @@ namespace Asv.Mavlink;
 public interface IGnssStatusClient
 {
     /// <summary>
-    /// Gets the ground velocity.
+    /// Gets ground speed in meters per second, or <see cref="double.NaN"/> before the
+    /// first reading or when the receiver reports an unknown speed.
     /// </summary>
-    /// <returns>
-    /// An <see cref="ReadOnlyReactiveProperty{T}"/> representing the ground velocity.
-    /// </returns>
     ReadOnlyReactiveProperty<double> GroundVelocity { get; }
 
     /// <summary>

@@ -20,7 +20,10 @@ public sealed class GnssStatusClient : IGnssStatusClient, IDisposable,IAsyncDisp
     public GnssStatusClient(Observable<GpsRawIntPayload?> pipe)
     {
         Info =  pipe.WhereNotNull().Select(p => new GpsInfo(p) ).ToReadOnlyReactiveProperty(GpsInfo.NoGps);
-        GroundVelocity = pipe.WhereNotNull().Select(p => p.Vel / 100D).ToReadOnlyReactiveProperty();
+        GroundVelocity = pipe
+            .WhereNotNull()
+            .Select(p => p.Vel == ushort.MaxValue ? double.NaN : p.Vel / 100D)
+            .ToReadOnlyReactiveProperty(double.NaN);
         Position = new ReactiveProperty<GeoPoint>(GeoPoint.Zero);
         Position = pipe.WhereNotNull().Select(p => new GeoPoint(MavlinkTypesHelper.LatLonFromInt32E7ToDegDouble(p.Lat),
                 MavlinkTypesHelper.LatLonFromInt32E7ToDegDouble(p.Lon),
@@ -35,7 +38,10 @@ public sealed class GnssStatusClient : IGnssStatusClient, IDisposable,IAsyncDisp
     public GnssStatusClient(Observable<Gps2RawPayload?> pipe)
     {
         Info =  pipe.WhereNotNull().Select(p => new GpsInfo(p) ).ToReadOnlyReactiveProperty(GpsInfo.NoGps);
-        GroundVelocity = pipe.WhereNotNull().Select(p => p.Vel / 100D).ToReadOnlyReactiveProperty();
+        GroundVelocity = pipe
+            .WhereNotNull()
+            .Select(p => p.Vel == ushort.MaxValue ? double.NaN : p.Vel / 100D)
+            .ToReadOnlyReactiveProperty(double.NaN);
         Position = new ReactiveProperty<GeoPoint>(GeoPoint.Zero);
         Position = pipe.WhereNotNull().Select(p => new GeoPoint(MavlinkTypesHelper.LatLonFromInt32E7ToDegDouble(p.Lat),
                 MavlinkTypesHelper.LatLonFromInt32E7ToDegDouble(p.Lon),
