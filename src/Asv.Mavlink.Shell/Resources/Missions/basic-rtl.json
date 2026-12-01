@@ -1,0 +1,40 @@
+{
+  "name": "basic-rtl",
+  "items": [
+    {
+      "command": "MavCmdNavTakeoff",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 0,
+      "offsetEastMeters": 0,
+      "altitude": 20
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 200,
+      "offsetEastMeters": 0,
+      "altitude": 20
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 200,
+      "offsetEastMeters": 200,
+      "altitude": 20
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 0,
+      "offsetEastMeters": 200,
+      "altitude": 20
+    },
+    {
+      "command": "MavCmdNavReturnToLaunch",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "latitude": 0,
+      "longitude": 0,
+      "altitude": 0
+    }
+  ]
+}
