@@ -1,0 +1,222 @@
+{
+  "name": "many-waypoints",
+  "items": [
+    {
+      "command": "MavCmdNavTakeoff",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 0,
+      "offsetEastMeters": 0,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 10,
+      "offsetEastMeters": 0,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 20,
+      "offsetEastMeters": 0,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 30,
+      "offsetEastMeters": 0,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 40,
+      "offsetEastMeters": 0,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 50,
+      "offsetEastMeters": 0,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 60,
+      "offsetEastMeters": 0,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 70,
+      "offsetEastMeters": 0,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 80,
+      "offsetEastMeters": 0,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 90,
+      "offsetEastMeters": 0,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 100,
+      "offsetEastMeters": 0,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 110,
+      "offsetEastMeters": 0,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 120,
+      "offsetEastMeters": 0,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 130,
+      "offsetEastMeters": 0,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 140,
+      "offsetEastMeters": 0,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 150,
+      "offsetEastMeters": 0,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 150,
+      "offsetEastMeters": 15,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 140,
+      "offsetEastMeters": 15,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 130,
+      "offsetEastMeters": 15,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 120,
+      "offsetEastMeters": 15,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 110,
+      "offsetEastMeters": 15,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 100,
+      "offsetEastMeters": 15,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 90,
+      "offsetEastMeters": 15,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 80,
+      "offsetEastMeters": 15,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 70,
+      "offsetEastMeters": 15,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 60,
+      "offsetEastMeters": 15,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 50,
+      "offsetEastMeters": 15,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 40,
+      "offsetEastMeters": 15,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 30,
+      "offsetEastMeters": 15,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 20,
+      "offsetEastMeters": 15,
+      "altitude": 15
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 10,
+      "offsetEastMeters": 15,
+      "altitude": 15
+    }
+  ]
+}

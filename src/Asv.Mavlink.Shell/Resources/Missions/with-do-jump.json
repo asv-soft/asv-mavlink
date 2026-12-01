@@ -1,0 +1,42 @@
+{
+  "name": "with-do-jump",
+  "items": [
+    {
+      "command": "MavCmdNavTakeoff",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 0,
+      "offsetEastMeters": 0,
+      "altitude": 20
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 150,
+      "offsetEastMeters": 0,
+      "altitude": 20
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 300,
+      "offsetEastMeters": 0,
+      "altitude": 20
+    },
+    {
+      "command": "MavCmdDoJump",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "latitude": 0,
+      "longitude": 0,
+      "altitude": 0,
+      "param1": 1,
+      "param2": 2
+    },
+    {
+      "command": "MavCmdNavReturnToLaunch",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "latitude": 0,
+      "longitude": 0,
+      "altitude": 0
+    }
+  ]
+}
