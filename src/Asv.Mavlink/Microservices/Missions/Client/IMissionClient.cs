@@ -13,6 +13,13 @@ namespace Asv.Mavlink
     public interface IMissionClient: IMavlinkMicroserviceClient
     {
         /// <summary>
+        /// Gets the raw <see cref="MissionCurrentPayload"/> received from the latest MISSION_CURRENT packet,
+        /// or <c>null</c> before any packet has arrived.
+        /// </summary>
+        /// <value>The latest MISSION_CURRENT payload, or <c>null</c> if none has been received yet.</value>
+        ReadOnlyReactiveProperty<MissionCurrentPayload?> RawMissionCurrent { get; }
+
+        /// <summary>
         /// Gets the current mission value.
         /// </summary>
         /// <value>The current mission value.</value>
@@ -25,6 +32,12 @@ namespace Asv.Mavlink
         /// <param name="cancel">Optional cancellation token.</param>
         /// <returns>A task representing the asynchronous operation.</returns>
         Task MissionSetCurrent(ushort missionItemsIndex, CancellationToken cancel = default);
+
+        /// <summary>
+        /// Gets an observable stream that emits the sequence number every time a MISSION_ITEM_REACHED packet arrives.
+        /// Unlike <see cref="MissionReached"/>, repeated packets with the same sequence number are not deduplicated.
+        /// </summary>
+        Observable<ushort> OnMissionReached { get; }
 
         /// <summary>
         /// Gets the interface representing the mission reached property.

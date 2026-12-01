@@ -11,6 +11,7 @@ This package exposes both low-level and high-level mission APIs:
 - [Server](MissionsServer.md) implementing [IMissionServer](MissionsServer.md#imissionserver)  
   - low-level mission request handlers and packet send helpers.
 - [ClientEx](MissionsClientEx.md) implementing [IMissionClientEx](MissionsClientEx.md#imissionclientex)  
-  - local mission cache, sync state, upload/download orchestration, and helper methods to build mission items.
+  - local mission cache, sync state, upload/download orchestration, and helper methods to build mission items;
+  - [Progress](MissionProgressClient.md) implementing [IMissionProgressClient](MissionProgressClient.md#imissionprogressclient) — reactive mission execution progress, passed/remaining horizontal distances, and ETA for supported vehicles.
 - [ServerEx](MissionsServerEx.md) implementing [IMissionServerEx](MissionsServerEx.md#imissionserverex)  
   - mission storage and execution loop with command handlers.
