@@ -64,6 +64,14 @@ foreach (var entry in ftpClientEx.Entries.Values)
 }
 ```
 
+## Path semantics
+
+`IFtpClientEx` keeps a local cache of remote entries (`Entries`) and normalizes every directory path to a canonical form:
+
+- **Trailing separator**: a directory path always ends with `/` in the cache (`/logs/`), a file path never does (`/logs/1.bin`). Trailing separators in *input* paths do not matter: `/logs` and `/logs/` refer to the same entry.
+- **Leading separator**: the leading part of an input path is significant and preserved. Paths starting with `/` live under the `/` cache root, while a path without a leading separator (such as `@SYS`) is *mounted* as a separate cache root with an empty `ParentPath`. Both `Refresh` and `RemoveDirectory` operate strictly on the cache subtree matching the supplied path form.
+- The path sent to the server is always the canonical form. Because firmware backends resolve leading separators differently (for example, FATFS vs POSIX/SITL or PX4), `FtpClientEx` does not assume that `logs` and `/logs` refer to the same remote directory.
+
 ## Api {collapsible="true"}
 
 ### [IFtpClientEx](https://github.com/asv-soft/asv-mavlink/blob/main/src/Asv.Mavlink/Microservices/Ftp/Client/Ex/IFtpClientEx.cs#L21)
@@ -136,14 +144,9 @@ Provides a higher-level, convenience API over a low-level MAVLink FTP client.
 
 #### `IFtpClientEx.RemoveDirectory`
 
-> Currently unstable.
-> 
-> This method sometimes cannot perform recursive deletions.
-> { style="warning" }
-
-| Parameter   | Type                 | Description                                                                     |
-|-------------|----------------------|---------------------------------------------------------------------------------|
-| `path`      | `string`             | Remote directory path to remove.                                                |
-| `recursive` | `bool`               | If true, removes all children recursively before removing the directory itself. |
-| `cancel`    | `CancellationToken`  | Optional cancel token argument.                                                 |
+| Parameter   | Type                | Description                                                                     |
+|-------------|---------------------|---------------------------------------------------------------------------------|
+| `path`      | `string`            | Remote directory path to remove.                                                |
+| `recursive` | `bool`              | If true, removes all children recursively before removing the directory itself. |
+| `cancel`    | `CancellationToken` | Optional cancel token argument.                                                 |
 
