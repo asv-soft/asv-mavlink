@@ -41,12 +41,14 @@ await mission.ClearAll(MavMissionType.MavMissionTypeMission, cancel);
 
 Represents a client for interacting with missions.
 
-| Property           | Type                                | Description                                                                                           |
-|--------------------|-------------------------------------|-------------------------------------------------------------------------------------------------------|
-| `MissionCurrent`   | `ReadOnlyReactiveProperty<ushort>`  | Current mission item index from remote side.                                                          |
-| `MissionReached`   | `ReadOnlyReactiveProperty<ushort>`  | Last reached mission item index.                                                                      |
-| `OnMissionRequest` | `Observable<MissionRequestPayload>` | Gets an observable stream of mission request payloads.                                                |
-| `OnMissionAck`     | `Observable<MissionAckPayload>`     | Gets the observable sequence that emits MissionAckPayload when a mission acknowledgement is received. |
+| Property            | Type                                            | Description                                                                                           |
+|---------------------|-------------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| `RawMissionCurrent` | `ReadOnlyReactiveProperty<MissionCurrentPayload?>` | Raw `MISSION_CURRENT` payload (`Seq`, `Total`, `MissionState`, `MissionMode`), or `null` before first packet. |
+| `MissionCurrent`    | `ReadOnlyReactiveProperty<ushort>`              | Current mission item index from remote side.                                                          |
+| `OnMissionReached`  | `Observable<ushort>`                            | Raw non-deduplicating stream of `MISSION_ITEM_REACHED` item indices.                                  |
+| `MissionReached`    | `ReadOnlyReactiveProperty<ushort>`              | Last reached mission item index.                                                                      |
+| `OnMissionRequest`  | `Observable<MissionRequestPayload>`             | Gets an observable stream of mission request payloads.                                                |
+| `OnMissionAck`      | `Observable<MissionAckPayload>`                 | Gets the observable sequence that emits MissionAckPayload when a mission acknowledgement is received. |
 
 | Method                                                                                                                                                                                                                                         | Return Type                   | Description                                                                                   |
 |------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------|-----------------------------------------------------------------------------------------------|

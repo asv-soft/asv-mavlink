@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Asv.IO;
@@ -254,6 +255,76 @@ public class MissionClientTest : ClientTestBase<MissionClient>
         Assert.Equal(_config.AttemptToCallCount, called);
         Assert.Equal(0, (int)Link.Server.Statistic.TxMessages);
         Assert.Equal(0, (int)Link.Client.Statistic.RxMessages);
+    }
+
+    [Fact]
+    public async Task RawMissionCurrent_ReceivesMissionCurrentPacket_UpdatesPayloadAndSeq()
+    {
+        // Arrange
+        var initialPayload = _client.RawMissionCurrent.CurrentValue;
+        var receivedTcs = new TaskCompletionSource<MissionCurrentPayload>();
+        using var sub = _client.RawMissionCurrent.WhereNotNull().Subscribe(p => receivedTcs.TrySetResult(p));
+        var packet = new MissionCurrentPacket
+        {
+            SystemId = Identity.Target.SystemId,
+            ComponentId = Identity.Target.ComponentId,
+            Payload =
+            {
+                Seq = 3,
+                Total = 5,
+                MissionState = MissionState.MissionStateActive,
+                MissionMode = 1,
+            },
+        };
+
+        // Act
+        await Link.Server.Send(packet, _cancellationTokenSource.Token);
+        var received = await receivedTcs.Task.WaitAsync(TimeSpan.FromSeconds(5), _cancellationTokenSource.Token);
+
+        // Assert
+        Assert.Null(initialPayload);
+        Assert.Equal((ushort)3, received.Seq);
+        Assert.Equal((ushort)5, received.Total);
+        Assert.Equal(MissionState.MissionStateActive, received.MissionState);
+        Assert.Equal((byte)1, received.MissionMode);
+        Assert.Equal((ushort)3, _client.MissionCurrent.CurrentValue);
+    }
+
+    [Fact]
+    public async Task OnMissionReached_DuplicateSeqPackets_EmitsEveryPacket()
+    {
+        // Arrange
+        var received = new List<ushort>();
+        var allReceived = new TaskCompletionSource();
+        using var sub = _client.OnMissionReached.Subscribe(seq =>
+        {
+            received.Add(seq);
+            if (received.Count == 2)
+            {
+                allReceived.TrySetResult();
+            }
+        });
+        var packet1 = new MissionItemReachedPacket
+        {
+            SystemId = Identity.Target.SystemId,
+            ComponentId = Identity.Target.ComponentId,
+            Payload = { Seq = 1 },
+        };
+        var packet2 = new MissionItemReachedPacket
+        {
+            SystemId = Identity.Target.SystemId,
+            ComponentId = Identity.Target.ComponentId,
+            Payload = { Seq = 1 },
+        };
+
+        // Act
+        await Link.Server.Send(packet1, _cancellationTokenSource.Token);
+        await Link.Server.Send(packet2, _cancellationTokenSource.Token);
+        await allReceived.Task.WaitAsync(TimeSpan.FromSeconds(5), _cancellationTokenSource.Token);
+
+        // Assert
+        Assert.Equal([1, 1], received);
+        Assert.Equal((ushort)1, _client.MissionReached.CurrentValue);
     }
     
     protected override MissionClient CreateClient(MavlinkClientIdentity identity, CoreServices core) 

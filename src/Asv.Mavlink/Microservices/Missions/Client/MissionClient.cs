@@ -50,10 +50,15 @@ namespace Asv.Mavlink
         {
             _config = config ?? throw new ArgumentNullException(nameof(config));
             _logger = core.LoggerFactory.CreateLogger<MissionClient>();
-            MissionCurrent = InternalFilter<MissionCurrentPacket>().Select(p => p.Payload.Seq)
+            RawMissionCurrent = InternalFilter<MissionCurrentPacket>()
+                .Select(MissionCurrentPayload? (p) => p.Payload)
                 .ToReadOnlyReactiveProperty();
-            MissionReached = InternalFilter<MissionItemReachedPacket>().Select(p => p.Payload.Seq)
+            MissionCurrent = RawMissionCurrent
+                .WhereNotNull()
+                .Select(p => p.Seq)
                 .ToReadOnlyReactiveProperty();
+            OnMissionReached = InternalFilter<MissionItemReachedPacket>().Select(p => p.Payload.Seq);
+            MissionReached = OnMissionReached.ToReadOnlyReactiveProperty();
             OnMissionRequest = InternalFilter<MissionRequestPacket>(_=>true).Select(p=>p.Payload);
             OnMissionAck = InternalFilter<MissionAckPacket>(_ => true).Select(p => p.Payload);
         }
@@ -96,7 +101,9 @@ namespace Asv.Mavlink
         }
 
         public new MavlinkClientIdentity Identity => base.Identity;
+        public ReadOnlyReactiveProperty<MissionCurrentPayload?> RawMissionCurrent { get; }
         public ReadOnlyReactiveProperty<ushort> MissionCurrent { get; }
+        public Observable<ushort> OnMissionReached { get; }
         public ReadOnlyReactiveProperty<ushort> MissionReached { get; }
         public Observable<MissionRequestPayload> OnMissionRequest { get; }
         public Observable<MissionAckPayload> OnMissionAck { get; }
@@ -272,6 +279,7 @@ namespace Asv.Mavlink
             if (disposing)
             {
                 MissionCurrent.Dispose();
+                RawMissionCurrent.Dispose();
                 MissionReached.Dispose();
             }
 
@@ -281,6 +289,7 @@ namespace Asv.Mavlink
         protected override async ValueTask DisposeAsyncCore()
         {
             await CastAndDispose(MissionCurrent).ConfigureAwait(false);
+            await CastAndDispose(RawMissionCurrent).ConfigureAwait(false);
             await CastAndDispose(MissionReached).ConfigureAwait(false);
 
             await base.DisposeAsyncCore().ConfigureAwait(false);

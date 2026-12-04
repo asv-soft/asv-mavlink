@@ -30,6 +30,8 @@ public class ArduCopterClientDevice : ArduVehicleClientDevice
         IPositionClientEx? positionClientEx = null;
         IParamsClientEx? paramsClientEx = null;
         IHeartbeatClient? heartbeatClient = null;
+        IMissionClientEx? missionClientEx = null;
+        IGnssClientEx? gnssClientEx = null;
         
         await foreach (var microservice in base.InternalCreateMicroservices(cancel).ConfigureAwait(false))
         {
@@ -46,6 +48,12 @@ public class ArduCopterClientDevice : ArduVehicleClientDevice
                     break;
                 case IHeartbeatClient client:
                     heartbeatClient = client;
+                    break;
+                case IMissionClientEx client:
+                    missionClientEx = client;
+                    break;
+                case IGnssClientEx client:
+                    gnssClientEx = client;
                     break;
             }
             
@@ -78,5 +86,22 @@ public class ArduCopterClientDevice : ArduVehicleClientDevice
         yield return new ArduCopterControlClient(heartbeatClient, mode, positionClientEx);
         yield return new ArduCopterFrameClient(heartbeatClient, paramsClientEx);
         yield return new ArduCopterMotorTestClient(heartbeatClient, commandClient, paramsClientEx);
+        if (missionClientEx == null)
+        {
+            _logger.ZLogWarning($"{Id}: missionEx microservice not found");
+        }
+        else if (gnssClientEx == null)
+        {
+            _logger.ZLogWarning($"{Id}: gnssEx microservice not found");
+        }
+        else
+        {
+            yield return new ArduCopterMissionProgressClient(
+                missionClientEx,
+                positionClientEx,
+                gnssClientEx,
+                mode
+            );
+        }
     }
 }

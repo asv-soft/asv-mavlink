@@ -30,6 +30,8 @@ public class ArduPlaneClientDevice : ArduVehicleClientDevice
         IPositionClientEx? positionClientEx = null;
         IParamsClientEx? paramsClientEx = null;
         IHeartbeatClient? heartbeatClient = null;
+        IMissionClientEx? missionClientEx = null;
+        IGnssClientEx? gnssClientEx = null;
         
         await foreach (var microservice in base.InternalCreateMicroservices(cancel).ConfigureAwait(false))
         {
@@ -46,6 +48,12 @@ public class ArduPlaneClientDevice : ArduVehicleClientDevice
                     break;
                 case IHeartbeatClient client:
                     heartbeatClient = client;
+                    break;
+                case IMissionClientEx client:
+                    missionClientEx = client;
+                    break;
+                case IGnssClientEx client:
+                    gnssClientEx = client;
                     break;
             }
 
@@ -75,18 +83,37 @@ public class ArduPlaneClientDevice : ArduVehicleClientDevice
 
         var value = await paramsClientEx.ReadOnce("Q_ENABLE", cancel).ConfigureAwait(false);
         var quadPlaneEnabled = (int)value != 0;
+        IModeClient mode;
         if (quadPlaneEnabled)
         {
-            var mode = new ArduQuadPlaneModeClient(heartbeatClient, commandClient);
+            mode = new ArduQuadPlaneModeClient(heartbeatClient, commandClient);
             yield return mode;
             yield return new ArduQuadPlaneControlClient(heartbeatClient, mode,positionClientEx);   
             yield return new ArduQuadPlaneFrameClient(heartbeatClient, paramsClientEx);
         }
         else
         {
-            var mode = new ArduPlaneModeClient(heartbeatClient, commandClient);
+            mode = new ArduPlaneModeClient(heartbeatClient, commandClient);
             yield return mode;
             yield return new ArduPlaneControlClient(heartbeatClient, mode,positionClientEx);
+        }
+
+        if (missionClientEx == null)
+        {
+            _logger.ZLogWarning($"{Id}: missionEx microservice not found");
+        }
+        else if (gnssClientEx == null)
+        {
+            _logger.ZLogWarning($"{Id}: gnssEx microservice not found");
+        }
+        else
+        {
+            yield return new ArduPlaneMissionProgressClient(
+                missionClientEx,
+                positionClientEx,
+                gnssClientEx,
+                mode
+            );
         }
     }
 }
