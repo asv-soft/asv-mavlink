@@ -1,205 +1,113 @@
-# AGENTS.md
+# asv-mavlink
 
-This file provides guidance to Codex (Codex.ai/code) when working with code in this repository.
+The [solution](src/Asv.Mavlink.slnx) contains the MAVLink library, its command-line shell, and its tests. Write code comments and developer documentation in English.
 
-## Overview
+## MAVLink changes
 
-**asv-mavlink** is a .NET MAVLink library targeting `net10.0`. It provides protocol parsing/serialization, generated MAVLink packet models, client/server microservices, device abstractions, and tools for working with MAVLink-compatible vehicles and payloads such as PX4, ArduPilot, ADS-B, SDR, GBS, RSGA, radio, FTP, missions, parameters, diagnostics, and related ASV extensions.
+- Preserve wire compatibility when editing serialization or dialects, including little-endian field layout, array lengths, extension fields, payload truncation, CRC extra, and MAVLink 2 signing.
+- For generated packets, edit the dialect XML, generator model, or Liquid template and run the appropriate script ([MAVLink](regenerate_mavlink.bat) or [ASV](regenerate_asv.bat)). See the [packet generation guide](src/Writerside/topics/CLI/packet-code-generation-command.md).
+- For [microservices](src/Writerside/topics/Microservices/about-microservices.md), use the existing typed packet filters and `InternalSend`, `InternalCall`, and `InternalFilter` patterns. Keep target system and component IDs explicit and preserve cancellation, timeout, and retry behavior.
 
-The repository also contains **Asv.Mavlink.Shell**, a console application used for simulation, diagnostics, packet viewing, FTP browsing, proxying, benchmarking, and MAVLink C# code generation.
+## Build and test
 
-All source lives under `src/`. The solution file is `src/Asv.Mavlink.slnx`; shared build properties live in `src/Directory.Build.props`.
+- Build from the repository root with `dotnet build src/Asv.Mavlink.slnx -c Release`. Run the tests with `dotnet test src`.
+- Use xUnit `Fact` or `Theory` for tests that must run in CI. CI skips `LocalFact` and `LocalTheory`.
 
-## Build Commands
+## Dev feed updates
 
-```powershell
-# Restore
-dotnet restore src
+For shared ASV dependency updates, set `AsvCommonVersion` in [Directory.Build.props](src/Directory.Build.props) and increment the numeric dev suffix of `ProductVersion`. The [dev release workflow](.github/workflows/release_debug_version.yml) requires the tag `v<ProductVersion>`.
 
-# Build all projects
-dotnet build src -c Release
+<!-- BEGIN ASV AGENT SKILLS -->
+<!-- Source: asv-soft/agent-skills@cdfa323fb3cfa62e29b91934091de3fed427f3a0, agents/AGENTS.md -->
+## ASV Agent Skills
 
-# Build the solution explicitly
-dotnet build src/Asv.Mavlink.slnx -c Release
+### Superpowers Compatibility
 
-# Pack NuGet package after build
-dotnet pack src -c Release --no-build --no-restore
-```
+- Only when Superpowers skills are available to the current runtime and at least one is used for the task, read and apply [the compatibility policy](.agents/skills/autonomous-development/references/superpowers-compatibility.md) before following the combined workflow. Otherwise, ignore the policy and follow this bundle's original rules. A mention of Superpowers, an old plan, or leftover artifacts does not establish availability. Its numbered rules replace the corresponding conflicting instructions in both bundles, including referenced prompts and scripts. Preserve all other instructions and direct-human authorization boundaries.
 
-## Testing
+### Skill Loading Across Environments
 
-```powershell
-# Run all tests
-dotnet test src
+- `$skill-name` denotes the named skill, not a required client command. Use supported native invocation or explicitly read its `SKILL.md` from the installed bundle, then follow the required references relative to each containing file.
+- A runtime adapter may map bundle paths, invocation, and required capabilities to supported local tools. It must preserve these shared rules and the original skill policies, including authorization and verification requirements. Missing capabilities use only the fallbacks those policies permit.
+- Keep the installed bundle's sibling layout and applicable target-project instructions available. Do not assume native skill discovery also loads shared instructions, or that creating an adapter file establishes its activation.
 
-# Run the test project
-dotnet test src/Asv.Mavlink.Test
+### Skill Routing
 
-# Run a specific test by name filter
-dotnet test src/Asv.Mavlink.Test --filter "DisplayName~MyTestName"
-```
+- Follow the effort rules below across skills. Read [$reasoning-effort](.agents/skills/reasoning-effort/SKILL.md) for analysis depth, cloud effort preferences, supported-level mapping, or scoped `ultra` permission; reuse it when combining skills.
+- Apply `$autonomous-development` for a manual autonomous task run or its requester settings, including local tracker intake with cloud execution, repository work, and standalone deliverables.
+- Apply `$task-workflow` for configured tracker access, board/sprint/workflow discovery, local intake evidence, authorized task-start transitions, and later tracker reconciliation.
+- Apply `$code-hosting` for configured hosting discovery and authorized task PR/MR publication with agent attribution.
+- Apply `$code-review` for code/change reviews and final verification of repository changes before implementation completion, including task-owned staged, unstaged, and untracked files.
+- Apply `$pr-review` for requested PR/branch context and committed-change review through `$code-review`.
+- Apply `$repository-workflow` for repository discovery, restore, build, test, formatting, application startup, configuration, packaging, Git operations, or handoff preparation.
+- Apply `$avalonia-r3` for AXAML, bindings, view models, controls, navigation, reactive state, commands, subscriptions, UI-thread transitions, cancellation, ownership, or disposal.
+- Apply `$domain-integrity-review` when behavior can affect business invariants, authorization, persistence, transactions, versioning, audit, files, interchange, backup, restore, or generated outputs.
+- Apply `$code-testing-agent` whenever the user asks to add, generate, or expand tests.
+- Apply `$modern-csharp-coding-standards` for non-trivial C# implementation or API design while preserving the repository's established architecture.
+- Apply `$source-driven-development` when a decision depends on version-specific framework, library, runtime, or platform behavior.
+- Combine skills when a change crosses their boundaries.
 
-Tests use xUnit v3, FluentAssertions, DeepEqual, Moq, AutoFixture, and Asv.XUnit helpers. Prefer deterministic in-memory streams, fake time providers, and test file-system abstractions for protocol and microservice tests.
+### Shared Selection Exceptions
 
-Tests marked with `[LocalFact]` / `[LocalTheory]` (from **Asv.XUnit**) are skipped in CI. Use standard `[Fact]` / `[Theory]` for tests that must run everywhere.
+- Use [the shared selection-exception policy](.agents/skills/autonomous-development/references/selection-exceptions.md) when a task filter is waived or an eligibility check consumes such a waiver. All skills use the same confirmed run-journal entries; an exception affects only its named task and filter and does not waive completion or authorization guards.
 
-## Version Management
+### Local Intake and Cloud Execution
 
-Package and dependency versions are centralized in `src/Directory.Build.props`:
+- Use [the shared cloud handoff policy](.agents/skills/autonomous-development/references/cloud-handoff.md) only for an explicitly selected `local_intake_cloud` run. Obtain tasks from the configured provider through `$task-workflow` and the supported local computer/browser, then transfer the accepted batch and pinned skill bundle to a verified cloud environment. Discover the actual OS and capabilities; do not assume macOS or that local paths work remotely.
+- Preserve manual collection scope, original human authority, one coordinator, and one execution owner per task. Verified cloud acceptance permits the mode's snapshot-based tracker checks, not arbitrary new tasks or stale Git/hosting checks. Actual tracker mutations always require live access. Keep required runtime state outside repositories and available independently of the local computer.
 
-```xml
-<ProductVersion>4.3.0-dev.1</ProductVersion>
-<TargetFrameworksValue>net10.0</TargetFrameworksValue>
-<AsvCommonVersion>3.6.0-dev.18</AsvCommonVersion>
-```
+### Parallel Task Execution
 
-`Asv.Mavlink` inherits `Version`, `PackageVersion`, and `FileVersion` from `ProductVersion`. Do not set package versions per-project unless a release workflow or explicit task requires it.
+- Follow [parallel-execution.md](.agents/skills/autonomous-development/references/parallel-execution.md) for concurrent independent tasks in an authorized autonomous run. Use isolated workers/workspaces, task-scoped waiting decisions, and a single journal writer; confirmations block only affected tasks and their dependents.
 
-Release workflows compare Git tags with `ProductVersion`; keep tags and `src/Directory.Build.props` synchronized.
+### Reasoning Effort and Token Use
 
-### Dev Feed Dependency Updates
+- Keep analysis and verification proportionate to task complexity. Most PR/branch reviews need deep analysis; limited, low-risk changes may need less. This is not an instruction to change a runtime setting.
+- Automatic effort selection is optional and cloud-launch-only. Follow `$reasoning-effort` for the token-use warning, `ask_each_chat` or remembered enabled/disabled preference, actual supported-level mapping, and launch verification. Missing consent leaves management disabled.
+- Preserve local chat settings and running contexts. Assess planning and implementation independently without switching effort between phases in the same context or creating extra workers for that purpose.
+- Never select or dispatch `ultra` automatically; require scoped direct-human permission under `$reasoning-effort`. A remembered preference or general run approval does not supply that permission. Isolated launch settings must leave the parent/default unchanged.
+- Effort instructions are not runtime controls or exact token budgets. If controls or a reliable mapping are unavailable, retain existing settings, disclose the limitation, and continue otherwise authorized work.
 
-When asked to update `Asv.Common` or shared ASV dependencies for the dev feed:
+### Language and Documentation
 
-1. Check the working tree first and keep the change scoped to version metadata unless the task explicitly asks for more.
-2. Update `AsvCommonVersion` in `src/Directory.Build.props` to the requested version. This property is used for the shared ASV package family, including `Asv.Cfg`, `Asv.Common`, `Asv.IO`, `Asv.Store`, and `Asv.XUnit`.
-3. Increment the numeric `ProductVersion` dev suffix by one, for example `4.3.0-dev.3` -> `4.3.0-dev.4`.
-4. Confirm the dev release workflow tag pattern in `.github/workflows/release_debug_version.yml`; the tag must be `v<ProductVersion>`, for example `v4.3.0-dev.4`, because the workflow compares the tag without `v` to `ProductVersion`.
-5. Run focused validation when credentials are available:
+- Follow the language already established by the repository and the user's explicit request.
+- When no convention exists, use English for code comments and developer-facing documentation.
+- Write commit messages and pull request titles and descriptions in English.
+- Keep terminology and identifiers consistent across code, tests, configuration, and documentation.
+- Prefer self-explanatory code. Add comments only for intent, constraints, assumptions, tradeoffs, or non-obvious behavior.
+- Update or remove comments when behavior changes so documentation does not become misleading.
 
-```powershell
-dotnet restore src/Asv.Mavlink.slnx
-dotnet build src/Asv.Mavlink.slnx -c Release --no-restore
-dotnet test src
-```
+### Architecture and Design
 
-If local restore fails with `401 Unauthorized` from GitHub Packages for private ASV packages such as `Asv.Store` or `Asv.XUnit`, report that validation is blocked by local NuGet credentials. The GitHub release workflow uses repository secrets for package restore and publish.
+- Apply [the shared design principles](.agents/skills/code-review/references/design-principles.md) during development and review: SOLID, YAGNI, GRASP, DRY, KISS, and the related boundary and contract principles. Use concrete requirements and consequences to resolve tradeoffs.
+- Keep responsibilities cohesive and boundaries explicit.
+- Ask before making a meaningful architecture decision when several reasonable directions exist.
+- Prefer composition over inheritance unless inheritance is clearly justified.
+- Separate domain behavior from presentation, persistence, infrastructure, and framework mechanics.
+- Depend on abstractions at boundaries when this materially improves testability or clarity.
+- Keep public APIs deliberate, stable, and easy to understand.
+- Avoid duplicated behavior, hidden side effects, unclear ownership, and oversized components.
+- Follow existing naming and persistence conventions rather than introducing a parallel scheme.
 
-6. Commit, tag, and push:
+### Working Method
 
-```powershell
-git add src/Directory.Build.props
-git commit -m "Bump Asv.Common to <version>"
-git tag -a v<ProductVersion> -m "v<ProductVersion>"
-git push origin main
-git push origin v<ProductVersion>
-```
-
-## Projects
-
-```
-Asv.Mavlink          Main library: protocol, generated messages, devices, microservices, store, tools
-Asv.Mavlink.Shell    CLI utility for simulation, diagnostics, proxying, FTP tools, packet viewing, code generation, benchmarks
-Asv.Mavlink.Test     Unit and integration-style tests for protocol, devices, and microservices
-```
-
-`Asv.Mavlink` depends on `Asv.Common`, `Asv.IO`, `Asv.Cfg`, `Asv.Store`, ZLogger, and System.IO.Abstractions. `Asv.Mavlink.Shell` references `Asv.Mavlink` and adds ConsoleAppFramework, Spectre.Console, DotLiquid, BenchmarkDotNet, and related CLI dependencies.
-
-## Architecture
-
-### Protocol Layer
-
-Protocol code lives under `src/Asv.Mavlink/Protocol`.
-
-- `V1` and `V2` contain MAVLink protocol implementations.
-- `Messages` contains generated packet and payload classes.
-- `Dialects` contains MAVLink XML dialect definitions used by the generator.
-- `Features` contains protocol pipeline features such as wrapping, filtering, and ID mapping.
-- `IPayload`, `MavlinkMessage`, and `MavlinkV2Message` are central serialization abstractions.
-
-Packet serialization is span-based and allocation-conscious. Preserve field order, sizes, CRC behavior, sequence handling, signatures, and MAVLink wire compatibility.
-
-### Generated Messages
-
-Most files in `src/Asv.Mavlink/Protocol/Messages` are generated from XML dialects using `Asv.Mavlink.Shell`.
-
-Regeneration helpers:
-
-```powershell
-.\regenerate_mavlink.bat
-.\regenerate_asv.bat
-```
-
-Prefer changing XML dialects, generator models, or Liquid templates instead of hand-editing generated packet files. If a generated file must be edited temporarily, document why and expect it to be overwritten by regeneration.
-
-### Microservices
-
-Microservices live under `src/Asv.Mavlink/Microservices`. They expose typed client/server behavior over MAVLink packets: heartbeat, command, params, params-ext, missions, FTP, logging, mode, GNSS, ADS-B, SDR, GBS, radio, chart, diagnostic, audio, and ASV-specific extensions.
-
-Use R3 observables and reactive properties consistently. Prefer typed packet filters and existing `InternalSend`, `InternalCall`, and `InternalFilter` patterns instead of ad hoc message routing.
-
-### Devices
-
-Device abstractions live under `src/Asv.Mavlink/Devices`.
-
-- Client devices model discovered MAVLink systems and compose microservice clients.
-- Server devices expose local MAVLink services.
-- Factories identify PX4, ArduPilot, generic, ADS-B, radio, SDR, GBS, RFSA, RSGA, and other supported device types.
-
-Keep device discovery, identity, heartbeat handling, and component IDs explicit. Do not hide target system/component assumptions in helper code.
-
-### CLI
-
-CLI commands live under `src/Asv.Mavlink.Shell`.
-
-The shell is built with ConsoleAppFramework and uses Spectre.Console for interactive output. Keep command options stable, documented, and script-friendly. Existing commands include packet generation, MAVLink monitor, proxy, FTP tree/browser/server, packet viewer, devices info, diagnostics, SDR export, and serialization benchmarks.
-
-### Storage and File Systems
-
-Use the existing `Asv.Store` and System.IO.Abstractions patterns for file-backed behavior. Tests should avoid real file-system coupling unless explicitly validating integration behavior.
-
-## Code Quality
-
-- Nullable reference types are enabled (`<Nullable>enable</Nullable>`).
-- `<LangVersion>latest</LangVersion>` is used; modern C# features are acceptable when they keep code clear.
-- `Asv.Mavlink` allows unsafe blocks; use them only where protocol performance or binary interop justifies it.
-- Generated `.Designer.cs` files and generated protocol messages should not be reformatted manually.
-- Keep public APIs stable and explicit; this package is published to NuGet.
-
-## MAVLink Guidelines
-
-- Treat MAVLink wire compatibility as a public contract.
-- Preserve little-endian binary layout, array lengths, extension-field behavior, truncation rules, CRC extra values, and MAVLink v2 signing semantics.
-- Prefer typed packet classes and payload objects over raw byte manipulation outside parser/serializer internals.
-- Use `MavlinkIdentity` and target system/component IDs deliberately in clients, servers, and tests.
-- For request/response flows, respect cancellation tokens, timeouts, retries, and existing `InternalCall` conventions.
-- Avoid blocking calls in packet-processing paths; use async APIs and observables consistently.
-
-## Naming Conventions
-
-- Interfaces: `IFoo`
-- MAVLink packet classes: `FooPacket`
-- MAVLink payload classes: `FooPayload`
-- Client microservices: `FooClient` / `IFooClient`
-- Server microservices: `FooServer` / `IFooServer`
-- Extended services: `FooClientEx` / `FooServerEx` where the existing convention already uses `Ex`
-- Helpers: `FooHelper`
-- Resource files: `RS.resx`, `RS.Designer.cs`, and domain-specific `.resx` files such as `ParamsDesc.resx`
-
-## Comments and Documentation
-
-- Write code comments, XML docs, Markdown, and README content in English unless editing localized resource files.
-- Use clear English names for types, members, variables, files, modules, and public APIs.
-- Keep MAVLink terminology consistent with upstream MAVLink specs and ASV dialect XML files.
-- Add comments only when they explain intent, constraints, protocol quirks, compatibility requirements, assumptions, tradeoffs, or non-obvious behavior.
-- Keep comments concise and up to date; remove or update them when the code changes.
-
-## Design Principles
-
-- Follow SOLID principles. Each class/service should have a single, well-defined responsibility.
-- Prefer composition over inheritance unless inheritance is clearly justified by existing protocol or device patterns.
-- Keep protocol parsing, microservice behavior, device composition, CLI presentation, and storage concerns separated.
-- Depend on abstractions at I/O boundaries to preserve testability.
-- Keep public APIs explicit, stable, and easy to understand.
-- Eliminate duplicated logic through extraction rather than copying.
-- Avoid god objects, hidden side effects, unclear ownership, and implicit global protocol state.
-
-## Coding Guidelines
-
-**Think before coding:** State assumptions explicitly. If multiple interpretations exist, present them rather than picking silently. If something is unclear, ask before implementing. If a simpler approach exists, say so; push back when warranted.
-
-**Simplicity first:** Write the minimum code that solves the problem. No speculative features, no abstractions for single-use code, no "flexibility" that was not requested, no error handling for impossible scenarios.
-
-**Surgical changes:** Touch only what the task requires. Do not improve adjacent code, comments, or formatting. Match existing style. If you notice unrelated dead code, mention it; do not delete it. Remove only imports, variables, or functions that your changes made unused.
-
-**Goal-driven execution:** For multi-step tasks, state a brief plan with verifiable steps before starting. Define success criteria and loop until the change is verified, for example by adding or running focused tests for protocol, serialization, and microservice changes.
+- Inspect the current checkout and applicable instructions before editing.
+- State assumptions and surface ambiguity or tradeoffs early.
+- Prefer the smallest change that satisfies the request; do not add speculative flexibility.
+- Keep edits surgical and preserve unrelated user changes, staging, and formatting.
+- For tasks that do not require repository changes, keep deliverables and generated runtime files outside Git repositories and worktrees, including ignored directories. Do not stage or copy those files into a checkout.
+- Remove only imports, variables, functions, files, or references made obsolete by the current change.
+- Turn the request into observable success criteria and verify them with proportionate checks.
+- For a bug, reproduce the failure when practical; for a behavior change, add or update focused tests.
+- Commit, rewrite history, push, publish, create releases, or open pull requests only within scope explicitly authorized by the user, including instructions of an automation or skill the user explicitly invokes.
+- Follow the [team Git conventions](.agents/skills/repository-workflow/references/git-workflow.md) when preparing branches, commit messages, history rewrites, and pull requests.
+
+## Code Review Rules
+
+- Apply [code-review](.agents/skills/code-review/SKILL.md) and its [review guidelines](.agents/skills/code-review/references/review-guidelines.md) for common review rules. Use [pr-review](.agents/skills/pr-review/SKILL.md) for PR/branch context; select the correct mode under [review-scope.md](.agents/skills/code-review/references/review-scope.md) instead of using a commit diff for pending working-copy changes.
+- Follow its [fresh-reviewer policy](.agents/skills/code-review/SKILL.md#use-a-fresh-reviewer) when the implementation history is in context. Pass requirements and the precise code snapshot without the author's conversation or self-review conclusions; disclose when independent execution is unavailable.
+- Require its [final-verification gate](.agents/skills/code-review/SKILL.md#require-final-verification-and-rework) before treating repository changes as complete or ready. Confirmed material defects return the solution to authorized implementation and independent re-review; unavailable verification leaves completion pending. Review-only requests remain read-only.
+- Remain read-only unless the user requests fixes. Implementation requirements to add tests do not authorize edits during review. Publishing reviews, submitting GitHub approval, and merging require explicit user authorization, including authorization in an automation's instructions.
+- Prioritize consequential correctness, security, compatibility, and data-integrity issues. Report concrete triggers, consequences, and evidence; separate optional suggestions and unrelated existing defects.
+- State the review mode, agreed base, reviewed SHA or working-copy snapshot, scope and exclusions, validation results, and material gaps. Passing tests or an incomplete review must not be presented as proof of correctness or approval.
+<!-- END ASV AGENT SKILLS -->
