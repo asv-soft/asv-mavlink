@@ -82,6 +82,7 @@ public sealed class MissionClientEx : MavlinkMicroserviceClient, IMissionClientE
     public async Task<MissionItem[]> Download(CancellationToken cancel, Action<double>? progress = null)
     {
         _logger.ZLogInformation($"Begin download mission");
+        _isMissionSynced.Value = false;
         progress?.Invoke(0);
         var count = await _client.MissionRequestCount(cancel).ConfigureAwait(false);
         var result = new MissionItem[count];
@@ -113,6 +114,7 @@ public sealed class MissionClientEx : MavlinkMicroserviceClient, IMissionClientE
     public async Task ClearRemote( CancellationToken cancel)
     {
         _logger.ZLogInformation($"Begin clear mission");
+        _isMissionSynced.Value = false;
         _missionSource.Clear();
         await _client.ClearAll(MavMissionType.MavMissionTypeMission, cancel).ConfigureAwait(false);
         _isMissionSynced.Value = true;
@@ -121,6 +123,7 @@ public sealed class MissionClientEx : MavlinkMicroserviceClient, IMissionClientE
     public async Task Upload(CancellationToken cancel, Action<double>? progress = null)
     {
         _logger.ZLogInformation($"Begin upload mission");
+        _isMissionSynced.Value = false;
         progress?.Invoke(0);
         await _client.ClearAll(MavMissionType.MavMissionTypeMission ,cancel).ConfigureAwait(false);
 

@@ -1,0 +1,51 @@
+{
+  "name": "with-do-commands",
+  "items": [
+    {
+      "command": "MavCmdNavTakeoff",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 0,
+      "offsetEastMeters": 0,
+      "altitude": 20
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 150,
+      "offsetEastMeters": 0,
+      "altitude": 20
+    },
+    {
+      "command": "MavCmdDoChangeSpeed",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "latitude": 0,
+      "longitude": 0,
+      "altitude": 0,
+      "param1": 1,
+      "param2": 8,
+      "param3": -1
+    },
+    {
+      "command": "MavCmdNavLoiterTime",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 150,
+      "offsetEastMeters": 0,
+      "altitude": 20,
+      "param1": 5
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 300,
+      "offsetEastMeters": 0,
+      "altitude": 20
+    },
+    {
+      "command": "MavCmdNavLand",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 300,
+      "offsetEastMeters": 0,
+      "altitude": 0
+    }
+  ]
+}
