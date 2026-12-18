@@ -7,6 +7,7 @@ public static class MissionHelper
 {
     public const string MicroserviceName = "MISSION";
     public const string MicroserviceExName = $"{MicroserviceName}EX";
+    public const string ProgressMicroserviceName = $"{MicroserviceName}_PROGRESS";
     
     #region ServerFactory
 
