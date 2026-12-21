@@ -27,6 +27,7 @@
         <toc-element topic="ftp-server-command.md"/>
         <toc-element topic="generate-fake-diagnostic-data-command.md"/>
         <toc-element topic="download-mission-items-command.md"/>
+        <toc-element topic="mission-progress-command.md"/>
         <toc-element topic="setup-frame-command.md"/>
         <toc-element topic="motor-test-command.md"/>        
     </toc-element>
@@ -94,7 +95,9 @@
                 <toc-element topic="MissionItem.md"/>
             </toc-element>
             <toc-element toc-title="Server" topic="MissionsServer.md"/>
-            <toc-element toc-title="ClientEx" topic="MissionsClientEx.md"/>
+            <toc-element toc-title="ClientEx" topic="MissionsClientEx.md">
+                <toc-element toc-title="Progress" topic="MissionProgressClient.md"/>
+            </toc-element>
             <toc-element toc-title="ServerEx" topic="MissionsServerEx.md">
                 <toc-element topic="ServerMissionItem.md"/>
             </toc-element>

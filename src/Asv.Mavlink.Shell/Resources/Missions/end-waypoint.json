@@ -1,0 +1,26 @@
+{
+  "name": "end-waypoint",
+  "items": [
+    {
+      "command": "MavCmdNavTakeoff",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 0,
+      "offsetEastMeters": 0,
+      "altitude": 20
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 150,
+      "offsetEastMeters": 0,
+      "altitude": 20
+    },
+    {
+      "command": "MavCmdNavWaypoint",
+      "frame": "MavFrameGlobalRelativeAltInt",
+      "offsetNorthMeters": 300,
+      "offsetEastMeters": 0,
+      "altitude": 20
+    }
+  ]
+}

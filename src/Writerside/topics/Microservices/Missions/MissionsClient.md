@@ -133,3 +133,17 @@ This method always sends `MavMissionType.MavMissionTypeMission`.
 | `targetComponentId` | `byte`              | The target component ID. Default value is 0. |
 | `type`              | `MavMissionType?`   | The mission type. Default value is null.     |
 | `cancel`            | `CancellationToken` | Optional cancel token argument.              |
+
+## [IMissionStatusClient](https://github.com/asv-soft/asv-mavlink/blob/main/src/Asv.Mavlink/Microservices/Missions/Client/IMissionStatusClient.cs)
+
+Implemented by `MissionClient` alongside `IMissionClient`. Exposes raw mission execution status streams (`MISSION_CURRENT` and `MISSION_ITEM_REACHED`).
+
+```C#
+var missionStatus = device.GetMicroservice<IMissionStatusClient>()
+    ?? throw new Exception("Mission status client not found");
+```
+
+| Property            | Type                                               | Description                                                                                                   |
+|---------------------|----------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
+| `RawMissionCurrent` | `ReadOnlyReactiveProperty<MissionCurrentPayload?>` | Raw `MISSION_CURRENT` payload (`Seq`, `Total`, `MissionState`, `MissionMode`), or `null` before first packet. |
+| `OnMissionReached`  | `Observable<ushort>`                               | Raw non-deduplicating stream of `MISSION_ITEM_REACHED` item indices.                                          |

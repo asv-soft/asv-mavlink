@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Asv.Common;
 using Asv.Mavlink.Common;
 using DeepEqual.Syntax;
+using ObservableCollections;
 using R3;
 using Xunit;
 using CancellationTokenSource = System.Threading.CancellationTokenSource;
@@ -906,6 +907,30 @@ public class MissionExComplexTest : ComplexTestBase<MissionClientEx, MissionServ
         Assert.Equal(0, (int)Link.Client.Statistic.TxMessages);
         Assert.Equal(Link.Client.Statistic.TxMessages, Link.Server.Statistic.RxMessages);
         Assert.Empty(items);
+        Assert.False(_client.IsSynced.CurrentValue);
+    }
+
+    [Fact]
+    public async Task Create_SyncedMission_ResetsIsSyncedBeforeCollectionChanges()
+    {
+        // Arrange
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(
+            Xunit.TestContext.Current.CancellationToken
+        );
+        cancel.CancelAfter(TimeSpan.FromSeconds(5));
+        _server.AddItems([new ServerMissionItem { Seq = 0 }, new ServerMissionItem { Seq = 1 }]);
+        await _client.Download(cancel.Token);
+        var syncedBefore = _client.IsSynced.CurrentValue;
+        var syncedAtChange = new List<bool>();
+        using var sub = _client.MissionItems.ObserveChanged(cancel.Token)
+            .Subscribe(_ => syncedAtChange.Add(_client.IsSynced.CurrentValue));
+
+        // Act
+        _client.Create();
+
+        // Assert
+        Assert.True(syncedBefore);
+        Assert.Equal([false], syncedAtChange);
         Assert.False(_client.IsSynced.CurrentValue);
     }
     
