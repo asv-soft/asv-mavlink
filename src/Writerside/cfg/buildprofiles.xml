@@ -18,12 +18,11 @@
         </variables>
 
         <footer>
-            <link href="https://docs.asv.me/">Official website</link>
+            <link href="https://asv.me/">Official website</link>
             <link href="https://github.com/asv-soft/asv-mavlink/issues">Issue tracker and Support</link>
-            <link href="mailto:asv@me.com">Contact us</link>
-            <link href="https://github.com/asv-soft/asv-drones">Asv.Drones</link>
+            <link href="mailto:me@asv.me">Contact us</link>
 
-            <copyright>(c) 2023 Asv Soft LLC</copyright>
+            <copyright>(c) 2026 Asv Soft LLC</copyright>
         </footer>
     </build-profile>
 

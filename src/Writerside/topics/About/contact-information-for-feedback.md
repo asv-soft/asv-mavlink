@@ -15,7 +15,7 @@ You can create a new issue or contribute to existing discussions.
 For more direct and private communication, you can reach out to us via our official email. 
 Feel free to share your thoughts, report issues, or inquire about any aspect of Asv.Mavlink.
 
-📧 [Our Official Email Address](mailto:asv@me.com)
+📧 [Our Official Email Address](mailto:me@asv.me)
 
 ## How to Provide Effective Feedback
 
