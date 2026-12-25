@@ -129,6 +129,8 @@
             <toc-element toc-title="Ex-client" topic="PositionClientEx.md"/>
         </toc-element>
         <toc-element topic="StatusText.md">
+            <toc-element toc-title="Client" topic="StatusTextClient.md"/>
+            <toc-element toc-title="Server" topic="StatusTextServer.md"/>
         </toc-element>
         <toc-element topic="Telemetry.md">
         </toc-element>
