@@ -7,7 +7,7 @@ Asv.Mavlink is released under the terms of the MIT License.
 ```
 MIT License
 
-Copyright (c) 2023 Asv Soft LLC
+Copyright (c) 2023-2026 Asv Soft LLC
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -38,6 +38,6 @@ It comes with minimal restrictions, making Asv.Mavlink an open and accessible to
 
 For detailed information about the MIT License, please refer to the [official MIT License page](https://opensource.org/licenses/MIT).
 
-If you have any questions or need further clarification about the licensing of Asv.Mavlink, please contact us at [asv@me.com](mailto:asv@me.com).
+If you have any questions or need further clarification about the licensing of Asv.Mavlink, please contact us at [me@asv.me](mailto:me@asv.me).
 
 Thank you for choosing Asv.Mavlink.
