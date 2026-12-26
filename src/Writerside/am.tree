@@ -134,7 +134,9 @@
         </toc-element>
         <toc-element topic="Telemetry.md">
         </toc-element>
-        <toc-element topic="V2Extention.md">
+        <toc-element topic="V2Extension.md">
+            <toc-element toc-title="Client" topic="V2ExtensionClient.md"/>
+            <toc-element toc-title="Server" topic="V2ExtensionServer.md"/>
         </toc-element>
     </toc-element>
     <toc-element topic="for-developers.md"/>
