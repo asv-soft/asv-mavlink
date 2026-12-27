@@ -15,3 +15,5 @@ This package exposes both low-level and high-level FTP APIs:
 - [ServerEx](FtpServerEx.md) implementing [IFtpServerEx](https://github.com/asv-soft/asv-mavlink/blob/main/src/Asv.Mavlink/Microservices/Ftp/Server/Ex/IFtpServerEx.cs#L11)
     - implementations of low-level operations;
     - implementation of sessions;
+- [MavlinkFtpHelper](MavlinkFtpHelper.md)
+    - protocol constants, path/entry helpers, packet payload accessors, server registration extensions, [`FtpOpcode`](MavlinkFtpHelper.md#ftpopcode), and [`NackError`](MavlinkFtpHelper.md#nackerror);

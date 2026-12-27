@@ -19,8 +19,8 @@ var ftpClient = drone.GetMicroservice<IFtpClient>()
 var result = await ftpClient.CreateDirectory("/FolderExample", cancel);
 ```
 
-> You may use `ReadOpcode` to check the operation result.
-> If you get `FtpOpcode.Ack`, the operation was successful.
+> You may use [`ReadOpcode`](MavlinkFtpHelper.md#mavlinkftphelper) to check the operation result.
+> If you get [`FtpOpcode.Ack`](MavlinkFtpHelper.md#ftpopcode), the operation was successful.
 
 3. Call ListDirectory to get data about the root directory:
 

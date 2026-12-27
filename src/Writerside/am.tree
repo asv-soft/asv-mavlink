@@ -78,6 +78,7 @@
                 <toc-element topic="FtpSession.md"/>
             </toc-element>
             <toc-element topic="FtpExceptions.md"/>
+            <toc-element topic="MavlinkFtpHelper.md"/>
             <toc-element topic="FtpHandles.md"/>
             <toc-element topic="FtpRequests.md"/>
             <toc-element topic="FtpResults.md"/>

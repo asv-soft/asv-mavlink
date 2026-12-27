@@ -13,8 +13,8 @@ Exception thrown when an FTP operation receives a [NAK](https://mavlink.io/en/se
 
 | Property      | Type        | Description                                                                           |
 |---------------|-------------|---------------------------------------------------------------------------------------|
-| `Action`      | `FtpOpcode` | Gets the FTP opcode (action) that caused the NAK response.                            |
-| `NackError`   | `NackError` | Gets the NAK error code reported by the FTP server.                                   |
+| `Action`      | `FtpOpcode` | Gets the [FTP opcode](MavlinkFtpHelper.md#ftpopcode) (action) that caused the NAK response.                            |
+| `NackError`   | `NackError` | Gets the [NAK error code](MavlinkFtpHelper.md#nackerror) reported by the FTP server.                                   |
 | `FsErrorCode` | `byte?`     | Gets the file-system-specific error code when NackError is FailErrno otherwise, null. |
 
 | Constructor                                               | Description                                                                                                                     |
@@ -26,14 +26,14 @@ Exception thrown when an FTP operation receives a [NAK](https://mavlink.io/en/se
 
 | Parameter   | Type        | Description                                |
 |-------------|-------------|--------------------------------------------|
-| `action`    | `FtpOpcode` | The FTP opcode (action) that failed.       |
-| `nackError` | `NackError` | The NAK error code returned by the server. |
+| `action`    | `FtpOpcode` | The [FTP opcode](MavlinkFtpHelper.md#ftpopcode) (action) that failed.       |
+| `nackError` | `NackError` | The [NAK error code](MavlinkFtpHelper.md#nackerror) returned by the server. |
 
 ### [FtpNackException(FtpOpcode action, byte fsErrorCode)](https://github.com/asv-soft/asv-mavlink/blob/main/src/Asv.Mavlink/Microservices/Ftp/Exception/FtpNackException.cs#L17)
 
 | Parameter     | Type        | Description                                                 |
 |---------------|-------------|-------------------------------------------------------------|
-| `action`      | `FtpOpcode` | The FTP opcode (action) that failed.                        |
+| `action`      | `FtpOpcode` | The [FTP opcode](MavlinkFtpHelper.md#ftpopcode) (action) that failed.                        |
 | `fsErrorCode` | `byte`      | The file-system-specific error code returned by the server. |
 
 ## [FtpNackEndOfFileException](https://github.com/asv-soft/asv-mavlink/blob/main/src/Asv.Mavlink/Microservices/Ftp/Exception/FtpNackEndOfFileException.cs)

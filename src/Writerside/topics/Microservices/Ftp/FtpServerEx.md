@@ -6,6 +6,7 @@ It is a concrete filesystem-backed implementation of the MAVLink FTP server with
 
 ## Use case
 
+Register `FtpServerEx` on a server device using [`RegisterFtpEx`](MavlinkFtpHelper.md#mavlinkftphelper) (together with [`RegisterFtp`](MavlinkFtpHelper.md#mavlinkftphelper)) and resolve it with [`GetFtpEx`](MavlinkFtpHelper.md#mavlinkftphelper).
 This class registers its file and directory operations as handlers on the base [FtpServer](FtpServer.md).
 You can call methods manually, but it is not the default way of using FtpServerEx.
 
