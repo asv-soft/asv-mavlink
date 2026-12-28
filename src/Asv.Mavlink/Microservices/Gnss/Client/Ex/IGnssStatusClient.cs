@@ -1,35 +1,28 @@
-
 using Asv.Common;
 using R3;
 
 namespace Asv.Mavlink;
 
 /// <summary>
-/// Interface for a GNSS status client.
+/// Exposes converted reactive properties for a single GNSS receiver.
 /// </summary>
 public interface IGnssStatusClient
 {
     /// <summary>
-    /// Gets ground speed in meters per second, or <see cref="double.NaN"/> before the
-    /// first reading or when the receiver reports an unknown speed.
+    /// Ground speed in meters per second (<c>Vel / 100</c>), or <see cref="double.NaN"/> before the
+    /// first reading or when the receiver reports <see cref="ushort.MaxValue"/>.
     /// </summary>
     ReadOnlyReactiveProperty<double> GroundVelocity { get; }
 
     /// <summary>
-    /// Gets the property that represents the GPS information.
+    /// Parsed <see cref="GpsInfo"/> snapshot containing fix type, visible satellite count, altitudes,
+    /// course over ground, DOP metrics, and timestamp. Starts at <see cref="GpsInfo.NoGps"/>.
     /// </summary>
-    /// <remarks>
-    /// The GPS information is obtained from an ReadOnlyReactiveProperty object. The GPS information represents
-    /// latitude, longitude, altitude, and other related details.
-    /// </remarks>
-    /// <returns>
-    /// An ReadOnlyReactiveProperty object of type GpsInfo that contains the GPS information.
-    /// </returns>
     ReadOnlyReactiveProperty<GpsInfo> Info { get; }
 
     /// <summary>
-    /// Gets the position.
+    /// Receiver position converted to latitude and longitude in degrees and MSL altitude in meters.
+    /// Starts at <see cref="GeoPoint.Zero"/> before the first reading.
     /// </summary>
-    /// <returns>The position.</returns>
     ReadOnlyReactiveProperty<GeoPoint> Position { get; }
 }

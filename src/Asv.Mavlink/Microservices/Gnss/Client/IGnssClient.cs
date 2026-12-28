@@ -5,24 +5,17 @@ using R3;
 namespace Asv.Mavlink;
 
 /// <summary>
-/// Represents a client for receiving GNSS data.
+/// Represents a low-level client for receiving raw GNSS payloads from the target device.
 /// </summary>
 public interface IGnssClient:IMavlinkMicroserviceClient
 {
     /// <summary>
-    /// Gets the main property of the class.
-    /// This property represents an ReadOnlyReactiveProperty object that contains a GpsRawIntPayload value.
+    /// Latest <see cref="GpsRawIntPayload"/> received from GPS_RAW_INT, or <c>null</c> before the first packet arrives.
     /// </summary>
-    /// <returns>
-    /// The ReadOnlyReactiveProperty object that contains a GpsRawIntPayload value.
-    /// </returns>
     ReadOnlyReactiveProperty<GpsRawIntPayload?> Main { get; }
 
     /// <summary>
-    /// Gets the additional information related to GPS raw payload.
+    /// Latest <see cref="Gps2RawPayload"/> received from GPS2_RAW, or <c>null</c> before the first packet arrives.
     /// </summary>
-    /// <value>
-    /// The additional information related to GPS raw payload.
-    /// </value>
     ReadOnlyReactiveProperty<Gps2RawPayload?> Additional { get; }
 }

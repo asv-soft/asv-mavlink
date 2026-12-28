@@ -1,30 +1,17 @@
 namespace Asv.Mavlink;
 
 /// <summary>
-/// Represents a GNSS client with extended functionalities.
+/// Provides high-level GNSS status clients for the primary and secondary receivers.
 /// </summary>
 public interface IGnssClientEx:IMavlinkMicroserviceClient
 {
     /// <summary>
-    /// Gets the main object implementing the IGnssStatusClient interface.
+    /// <see cref="IGnssStatusClient"/> wrapping <see cref="IGnssClient.Main"/> (GPS_RAW_INT).
     /// </summary>
-    /// <remarks>
-    /// The IGnssStatusClient interface provides methods and properties
-    /// to interact with the GNSS (Global Navigation Satellite System) status.
-    /// It allows the user to retrieve information about the status of
-    /// satellite signals, including the number of satellites visible,
-    /// their signal strength, and their signal-to-noise ratio.
-    /// </remarks>
-    /// <value>
-    /// The main object implementing the IGnssStatusClient interface.
-    /// </value>
     IGnssStatusClient Main { get; }
 
     /// <summary>
-    /// Gets the additional GNSS status client.
+    /// <see cref="IGnssStatusClient"/> wrapping <see cref="IGnssClient.Additional"/> (GPS2_RAW).
     /// </summary>
-    /// <value>
-    /// The additional GNSS status client.
-    /// </value>
     IGnssStatusClient Additional { get; }
 }
