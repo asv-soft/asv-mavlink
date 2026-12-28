@@ -49,7 +49,7 @@ Available microservices:
 * <a href="Position.md" id="position">Position (Offboard Control Interface)</a>
 * <a href="StatusText.md" id="status-text"/>
 * <a href="Telemetry.md" id="telemetry"/>
-* <a href="V2Extention.md" id="v2extention"/>
+* <a href="V2Extension.md" id="v2extension"/>
 
 ## Note about the reactive approach (R3 library)
 
