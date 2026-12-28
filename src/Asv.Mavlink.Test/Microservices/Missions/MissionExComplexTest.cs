@@ -914,10 +914,7 @@ public class MissionExComplexTest : ComplexTestBase<MissionClientEx, MissionServ
     public async Task Create_SyncedMission_ResetsIsSyncedBeforeCollectionChanges()
     {
         // Arrange
-        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(
-            Xunit.TestContext.Current.CancellationToken
-        );
-        cancel.CancelAfter(TimeSpan.FromSeconds(5));
+        using var cancel = CreateTimeoutTokenSource();
         _server.AddItems([new ServerMissionItem { Seq = 0 }, new ServerMissionItem { Seq = 1 }]);
         await _client.Download(cancel.Token);
         var syncedBefore = _client.IsSynced.CurrentValue;
@@ -932,6 +929,201 @@ public class MissionExComplexTest : ComplexTestBase<MissionClientEx, MissionServ
         Assert.True(syncedBefore);
         Assert.Equal([false], syncedAtChange);
         Assert.False(_client.IsSynced.CurrentValue);
+    }
+
+    [Fact]
+    public async Task Download_RepeatedDownload_ResetsIsSyncedBeforeCollectionChangesAndRestoresAfterCompletion()
+    {
+        // Arrange
+        using var cancel = CreateTimeoutTokenSource();
+        _server.AddItems([new ServerMissionItem { Seq = 0 }, new ServerMissionItem { Seq = 1 }]);
+        await _client.Download(cancel.Token);
+        _server.ClearItems();
+        _server.AddItems(
+        [
+            new ServerMissionItem { Seq = 0 },
+            new ServerMissionItem { Seq = 1 },
+            new ServerMissionItem { Seq = 2 },
+        ]);
+
+        var syncedTransitions = new List<bool>();
+        var changesObserved = new List<(bool IsSynced, int Count)>();
+        var syncedAtProgress = new List<bool>();
+        using var syncedSub = _client.IsSynced.Subscribe(v => syncedTransitions.Add(v));
+        using var itemsSub = _client.MissionItems.ObserveChanged(cancel.Token)
+            .Subscribe(_ => changesObserved.Add((_client.IsSynced.CurrentValue, _client.MissionItems.Count)));
+
+        // Act
+        var downloaded = await _client.Download(
+            cancel.Token,
+            _ => syncedAtProgress.Add(_client.IsSynced.CurrentValue)
+        );
+
+        // Assert
+        Assert.Equal(3, downloaded.Length);
+        Assert.Equal([true, false, true], syncedTransitions);
+        Assert.Equal([(false, 0), (false, 1), (false, 2), (false, 3)], changesObserved);
+        Assert.Equal([false, false, false, false], syncedAtProgress);
+        Assert.True(_client.IsSynced.CurrentValue);
+    }
+
+    [Fact]
+    public async Task Download_RepeatedDownloadCanceledMidway_KeepsIsSyncedFalseWithPartialItems()
+    {
+        // Arrange
+        using var cancel = CreateTimeoutTokenSource();
+        _server.AddItems(
+        [
+            new ServerMissionItem { Seq = 0 },
+            new ServerMissionItem { Seq = 1 },
+            new ServerMissionItem { Seq = 2 },
+        ]);
+        await _client.Download(cancel.Token);
+
+        using var partialCancel = CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);
+        var syncedTransitions = new List<bool>();
+        using var syncedSub = _client.IsSynced.Subscribe(v => syncedTransitions.Add(v));
+
+        // Act
+        await Assert.ThrowsAsync<OperationCanceledException>(async () =>
+            await _client.Download(
+                partialCancel.Token,
+                progress =>
+                {
+                    if (progress > 0)
+                    {
+                        partialCancel.Cancel();
+                    }
+                }
+            )
+        );
+
+        // Assert
+        Assert.Equal([true, false], syncedTransitions);
+        Assert.False(_client.IsSynced.CurrentValue);
+        Assert.Single(_client.MissionItems);
+    }
+
+    [Fact]
+    public async Task Upload_SyncedMission_ResetsIsSyncedDuringTransferAndRestoresAfterCompletion()
+    {
+        // Arrange
+        using var cancel = CreateTimeoutTokenSource();
+        _server.AddItems([new ServerMissionItem { Seq = 0 }, new ServerMissionItem { Seq = 1 }]);
+        await _client.Download(cancel.Token);
+
+        var syncedTransitions = new List<bool>();
+        var syncedAtRequests = new List<bool>();
+        var syncedAtProgress = new List<bool>();
+        using var syncedSub = _client.IsSynced.Subscribe(v => syncedTransitions.Add(v));
+        using var requestSub = _client.Base.OnMissionRequest.Synchronize()
+            .Subscribe(_ => syncedAtRequests.Add(_client.IsSynced.CurrentValue));
+
+        // Act
+        await _client.Upload(
+            cancel.Token,
+            _ => syncedAtProgress.Add(_client.IsSynced.CurrentValue)
+        );
+
+        // Assert
+        Assert.Equal([true, false, true], syncedTransitions);
+        Assert.Equal([false, false], syncedAtRequests);
+        Assert.NotEmpty(syncedAtProgress);
+        Assert.All(syncedAtProgress, synced => Assert.False(synced));
+        Assert.True(_client.IsSynced.CurrentValue);
+    }
+
+    [Fact]
+    public async Task ClearRemote_SyncedMission_ResetsIsSyncedBeforeCollectionChangesAndRestoresAfterCompletion()
+    {
+        // Arrange
+        using var cancel = CreateTimeoutTokenSource();
+        _server.AddItems([new ServerMissionItem { Seq = 0 }, new ServerMissionItem { Seq = 1 }]);
+        await _client.Download(cancel.Token);
+
+        var syncedTransitions = new List<bool>();
+        var syncedAtChange = new List<bool>();
+        using var syncedSub = _client.IsSynced.Subscribe(v => syncedTransitions.Add(v));
+        using var itemsSub = _client.MissionItems.ObserveChanged(cancel.Token)
+            .Subscribe(_ => syncedAtChange.Add(_client.IsSynced.CurrentValue));
+
+        // Act
+        await _client.ClearRemote(cancel.Token);
+
+        // Assert
+        Assert.Equal([true, false, true], syncedTransitions);
+        Assert.Equal([false], syncedAtChange);
+        Assert.Empty(_client.MissionItems);
+        Assert.True(_client.IsSynced.CurrentValue);
+    }
+
+    [Fact]
+    public async Task Remove_SyncedMission_ResetsIsSyncedBeforeCollectionChanges()
+    {
+        // Arrange
+        using var cancel = CreateTimeoutTokenSource();
+        _server.AddItems([new ServerMissionItem { Seq = 0 }, new ServerMissionItem { Seq = 1 }]);
+        await _client.Download(cancel.Token);
+        var syncedBefore = _client.IsSynced.CurrentValue;
+        var syncedAtChange = new List<bool>();
+        using var sub = _client.MissionItems.ObserveChanged(cancel.Token)
+            .Subscribe(_ => syncedAtChange.Add(_client.IsSynced.CurrentValue));
+
+        // Act
+        _client.Remove(0);
+
+        // Assert
+        Assert.True(syncedBefore);
+        Assert.Equal([false], syncedAtChange);
+        Assert.False(_client.IsSynced.CurrentValue);
+    }
+
+    [Fact]
+    public async Task ClearLocal_SyncedMission_ResetsIsSyncedBeforeCollectionChanges()
+    {
+        // Arrange
+        using var cancel = CreateTimeoutTokenSource();
+        _server.AddItems([new ServerMissionItem { Seq = 0 }, new ServerMissionItem { Seq = 1 }]);
+        await _client.Download(cancel.Token);
+        var syncedBefore = _client.IsSynced.CurrentValue;
+        var syncedAtChange = new List<bool>();
+        using var sub = _client.MissionItems.ObserveChanged(cancel.Token)
+            .Subscribe(_ => syncedAtChange.Add(_client.IsSynced.CurrentValue));
+
+        // Act
+        _client.ClearLocal();
+
+        // Assert
+        Assert.True(syncedBefore);
+        Assert.Equal([false], syncedAtChange);
+        Assert.False(_client.IsSynced.CurrentValue);
+    }
+
+    [Fact]
+    public async Task EditMissionItem_SyncedMission_ResetsIsSynced()
+    {
+        // Arrange
+        using var cancel = CreateTimeoutTokenSource();
+        _server.AddItems([new ServerMissionItem { Seq = 0 }, new ServerMissionItem { Seq = 1 }]);
+        await _client.Download(cancel.Token);
+        var syncedTransitions = new List<bool>();
+        using var syncedSub = _client.IsSynced.Subscribe(v => syncedTransitions.Add(v));
+
+        // Act
+        _client.MissionItems[0].Param1.Value = 42f;
+
+        // Assert
+        Assert.Equal([true, false], syncedTransitions);
+        Assert.False(_client.IsSynced.CurrentValue);
+    }
+
+    private static CancellationTokenSource CreateTimeoutTokenSource(int seconds = 5)
+    {
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(
+            Xunit.TestContext.Current.CancellationToken
+        );
+        cts.CancelAfter(TimeSpan.FromSeconds(seconds));
+        return cts;
     }
     
     protected override MissionServerEx CreateServer(MavlinkIdentity identity, IMavlinkContext core)
