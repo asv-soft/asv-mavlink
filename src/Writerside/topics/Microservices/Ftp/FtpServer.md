@@ -8,7 +8,7 @@ Once the handlers are set, `FtpServer` can process client requests.
 
 ## Use case
 
-1. Get the FtpServer instance from the server device.
+1. Register the service with [`RegisterFtp`](MavlinkFtpHelper.md#mavlinkftphelper) and get the `FtpServer` instance from the server device with [`GetFtp`](MavlinkFtpHelper.md#mavlinkftphelper).
 ```C#
 var ftpServer = device.GetFtp();
 ```

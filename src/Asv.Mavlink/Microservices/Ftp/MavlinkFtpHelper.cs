@@ -10,23 +10,76 @@ using Asv.Mavlink.Common;
 
 namespace Asv.Mavlink;
 
+/// <summary>
+/// Provides constants, path and directory-entry utilities, low-level <see cref="FileTransferProtocolPacket"/>
+/// payload accessors, error formatting, and server registration helpers for the MAVLink FTP microservice.
+/// </summary>
 public static class MavlinkFtpHelper
 {
+    /// <summary>
+    /// Base MAVLink FTP microservice type identifier (<c>"FTP"</c>).
+    /// </summary>
     public const string FtpMicroserviceName = "FTP";
+
+    /// <summary>
+    /// Extended MAVLink FTP microservice type identifier (<c>"FTPEX"</c>).
+    /// </summary>
     public const string FtpMicroserviceExName = "FTPEX";
     
+    /// <summary>
+    /// Path separator character used in MAVLink FTP paths (<c>'/'</c>).
+    /// </summary>
     public const char DirectorySeparator = '/';
+
+    /// <summary>
+    /// Maximum size, in bytes, of the data section inside a single MAVLink FTP packet payload (<c>239</c>).
+    /// </summary>
     public const byte MaxDataSize = 239;
+
+    /// <summary>
+    /// Separator character between a file name and its size in <see cref="FtpOpcode.ListDirectory"/> responses (<c>'\t'</c>).
+    /// </summary>
     public const char FileSizeSeparator = '\t';
+
+    /// <summary>
+    /// Entry prefix character indicating a directory in <see cref="FtpOpcode.ListDirectory"/> responses (<c>'D'</c>).
+    /// </summary>
     public const char DirectoryChar = 'D';
+
+    /// <summary>
+    /// Entry prefix character indicating a file in <see cref="FtpOpcode.ListDirectory"/> responses (<c>'F'</c>).
+    /// </summary>
     public const char FileChar = 'F';
+
+    /// <summary>
+    /// Null terminator character separating entries or paths in MAVLink FTP payloads (<c>'\0'</c>).
+    /// </summary>
     public const char PathSeparator = '\0';
+
+    /// <summary>
+    /// Relative directory name representing the current directory.
+    /// </summary>
     public const string SpecialPathCurrent = ".";
+
+    /// <summary>
+    /// Relative directory name representing the parent directory.
+    /// </summary>
     public const string SpecialPathBack = "..";
 
+    /// <summary>
+    /// Set of special relative directory names (<see cref="SpecialPathCurrent"/> and <see cref="SpecialPathBack"/>) ignored during directory traversal.
+    /// </summary>
     public static readonly ImmutableHashSet<string> IgnorePaths =
         new[] { SpecialPathCurrent, SpecialPathBack }.ToImmutableHashSet();
 
+    /// <summary>
+    /// Validates that a remote file path is not null or whitespace and fits within <see cref="MaxDataSize"/> bytes
+    /// when encoded with <see cref="FtpEncoding"/>.
+    /// </summary>
+    /// <param name="path">Remote file path to validate.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="path"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="path"/> is empty or consists only of white-space characters.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the encoded length of <paramref name="path"/> exceeds <see cref="MaxDataSize"/>.</exception>
     public static void CheckFilePath(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -37,6 +90,11 @@ public static class MavlinkFtpHelper
     }
 
 
+    /// <summary>
+    /// Validates that a remote folder path fits within <see cref="MaxDataSize"/> bytes when encoded with <see cref="FtpEncoding"/>.
+    /// </summary>
+    /// <param name="path">Remote folder path to validate.</param>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the encoded length of <paramref name="path"/> exceeds <see cref="MaxDataSize"/>.</exception>
     public static void CheckFolderPath(ReadOnlySpan<char> path)
     {
         if (FtpEncoding.GetByteCount(path) > MaxDataSize)
@@ -45,8 +103,18 @@ public static class MavlinkFtpHelper
         }
     }
 
+    /// <summary>
+    /// Determines whether the specified path represents the FTP root directory (<c>"/"</c>) after trimming surrounding whitespace.
+    /// </summary>
+    /// <param name="path">Remote path to check.</param>
+    /// <returns><see langword="true"/> if <paramref name="path"/> represents the root directory; otherwise, <see langword="false"/>.</returns>
     public static bool IsRootPath(ReadOnlySpan<char> path) => path.Trim() is [DirectorySeparator];
 
+    /// <summary>
+    /// Creates a canonical <see cref="FtpDirectory"/> entry from a directory path string.
+    /// </summary>
+    /// <param name="path">Directory path (with or without a trailing <see cref="DirectorySeparator"/>).</param>
+    /// <returns>An <see cref="IFtpEntry"/> describing the directory with normalized parent path, name, and canonical path.</returns>
     public static IFtpEntry CreateFtpDirectoryFromPath(string path)
     {
         var span = path.AsSpan();
@@ -62,6 +130,16 @@ public static class MavlinkFtpHelper
             : new FtpDirectory(span[(index + 1)..].ToString(), span[..(index + 1)].ToString());
     }
 
+    /// <summary>
+    /// Parses the next null-terminated directory or file entry from a <see cref="FtpOpcode.ListDirectory"/> character sequence.
+    /// </summary>
+    /// <param name="rdr">Sequence reader positioned within the decoded directory listing payload.</param>
+    /// <param name="parentPath">Parent directory path assigned to the parsed entry.</param>
+    /// <param name="entry">When this method returns <see langword="true"/>, contains the parsed <see cref="FtpDirectory"/> or <see cref="FtpFile"/>; otherwise, <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> if an entry was parsed; <see langword="false"/> if no complete null-terminated entry remains.</returns>
+    /// <remarks>
+    /// Empty segments, unknown entry type prefixes, and file records missing <see cref="FileSizeSeparator"/> are skipped.
+    /// </remarks>
     public static bool ParseFtpEntry(ref SequenceReader<char> rdr, string parentPath, out IFtpEntry? entry)
     {
         entry = null;
@@ -89,13 +167,15 @@ public static class MavlinkFtpHelper
     }
     
     /// <summary>
-    /// Returns canonical absolute path guaranteed to stay inside <paramref name="root"/>.
-    /// Throws <see cref="ArgumentException"/> when the result points outside the root.
+    /// Resolves <paramref name="relative"/> against <paramref name="root"/> and validates the resulting path prefix against <paramref name="root"/>.
+    /// Throws <see cref="ArgumentException"/> when the normalized path does not start with the normalized root path.
     /// </summary>
     /// <param name="fs">IFileSystem abstraction (allows easy mocking in unit tests).</param>
-    /// <param name="root">Root (jail) directory.</param>
+    /// <param name="root">Root directory.</param>
     /// <param name="relative">User‑supplied path. May start with '/'.</param>
-    /// <returns>Full, normalized path under <paramref name="root"/>.</returns>
+    /// <returns>Full, normalized path resolved under <paramref name="root"/>.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="fs"/>, <paramref name="root"/>, or <paramref name="relative"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="root"/> or <paramref name="relative"/> is empty/whitespace, or when the resolved path fails the <paramref name="root"/> prefix check.</exception>
     public static string MakeFullPath(this IFileSystem fs, string relative, string root)
     {
         ArgumentNullException.ThrowIfNull(fs);
@@ -127,6 +207,12 @@ public static class MavlinkFtpHelper
         return full;
     }
     
+    /// <summary>
+    /// Combines two MAVLink FTP path segments using <see cref="DirectorySeparator"/> without duplicating the joining separator.
+    /// </summary>
+    /// <param name="path1">First path segment.</param>
+    /// <param name="path2">Second path segment.</param>
+    /// <returns>The combined FTP path, or the non-empty segment if either input is <see langword="null"/> or empty.</returns>
     public static string Combine(string path1, string path2)
     {
         if (string.IsNullOrEmpty(path1)) return path2;
@@ -145,6 +231,14 @@ public static class MavlinkFtpHelper
         return path1 + path2;
     }
 
+    /// <summary>
+    /// Extracts the trailing segment after the last <see cref="DirectorySeparator"/> from an FTP path.
+    /// </summary>
+    /// <param name="path">Remote FTP path.</param>
+    /// <returns>
+    /// The substring after the last <see cref="DirectorySeparator"/>, <see cref="string.Empty"/> if <paramref name="path"/> is
+    /// <see langword="null"/> or empty, or <paramref name="path"/> itself if it contains no separator.
+    /// </returns>
     public static string GetFileName(string path)
     {
         if (string.IsNullOrEmpty(path))
@@ -159,20 +253,38 @@ public static class MavlinkFtpHelper
         return path[(index + 1)..];
     }
 
+    /// <summary>
+    /// Gets the text encoding used for MAVLink FTP paths and directory listings (<see cref="Encoding.ASCII"/>).
+    /// </summary>
     public static Encoding FtpEncoding { get; } = Encoding.ASCII;
 
+    /// <summary>
+    /// Writes the 16-bit sequence number into the FTP payload header (bytes 0–1).
+    /// </summary>
+    /// <param name="packet">Target <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="seqNumber">Sequence number to write.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void WriteSequenceNumber(this FileTransferProtocolPacket packet, in ushort seqNumber)
     {
         Unsafe.As<byte, ushort>(ref packet.Payload.Payload[0]) = seqNumber;
     }
 
+    /// <summary>
+    /// Reads the 16-bit sequence number from the FTP payload header (bytes 0–1).
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="seqNumber">When this method returns, contains the sequence number.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void ReadSequenceNumber(this FileTransferProtocolPacket packet, out ushort seqNumber)
     {
         seqNumber = Unsafe.As<byte, ushort>(ref packet.Payload.Payload[0]);
     }
 
+    /// <summary>
+    /// Reads the 16-bit sequence number from the FTP payload header (bytes 0–1).
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <returns>The sequence number.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static ushort ReadSequenceNumber(this FileTransferProtocolPacket packet)
     {
@@ -180,126 +292,231 @@ public static class MavlinkFtpHelper
     }
 
 
+    /// <summary>
+    /// Writes the session identifier into the FTP payload header (byte 2).
+    /// </summary>
+    /// <param name="packet">Target <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="session">Session identifier to write.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void WriteSession(this FileTransferProtocolPacket packet, in byte session)
     {
         packet.Payload.Payload[2] = session;
     }
 
+    /// <summary>
+    /// Reads the session identifier from the FTP payload header (byte 2).
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="session">When this method returns, contains the session identifier.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void ReadSession(this FileTransferProtocolPacket packet, out byte session)
     {
         session = packet.Payload.Payload[2];
     }
 
+    /// <summary>
+    /// Reads the session identifier from the FTP payload header (byte 2).
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <returns>The session identifier.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static byte ReadSession(this FileTransferProtocolPacket packet)
     {
         return packet.Payload.Payload[2];
     }
 
+    /// <summary>
+    /// Writes the FTP command or response opcode into the FTP payload header (byte 3).
+    /// </summary>
+    /// <param name="packet">Target <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="ftpOpcode">Opcode to write.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void WriteOpcode(this FileTransferProtocolPacket packet, in FtpOpcode ftpOpcode)
     {
         packet.Payload.Payload[3] = (byte)ftpOpcode;
     }
 
+    /// <summary>
+    /// Reads the FTP command or response opcode from the FTP payload header (byte 3).
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="ftpOpcode">When this method returns, contains the opcode.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void ReadOpcode(this FileTransferProtocolPacket packet, out FtpOpcode ftpOpcode)
     {
         ftpOpcode = (FtpOpcode)packet.Payload.Payload[3];
     }
 
+    /// <summary>
+    /// Reads the FTP command or response opcode from the FTP payload header (byte 3).
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <returns>The FTP opcode.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static FtpOpcode ReadOpcode(this FileTransferProtocolPacket packet)
     {
         return (FtpOpcode)packet.Payload.Payload[3];
     }
 
+    /// <summary>
+    /// Writes the payload <c>size</c> field (byte 4): data section length, or requested byte count for read requests.
+    /// </summary>
+    /// <param name="packet">Target <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="size">Size value in bytes (up to <see cref="MaxDataSize"/>).</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void WriteSize(this FileTransferProtocolPacket packet, in byte size)
     {
         packet.Payload.Payload[4] = size;
     }
 
+    /// <summary>
+    /// Reads the payload <c>size</c> field (byte 4): data section length, or requested byte count for read requests.
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="size">When this method returns, contains the size value in bytes.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void ReadSize(this FileTransferProtocolPacket packet, out byte size)
     {
         size = packet.Payload.Payload[4];
     }
 
+    /// <summary>
+    /// Reads the payload <c>size</c> field (byte 4): data section length, or requested byte count for read requests.
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <returns>The size value in bytes.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static byte ReadSize(this FileTransferProtocolPacket packet)
     {
         return packet.Payload.Payload[4];
     }
 
+    /// <summary>
+    /// Writes the originating request opcode (<c>req_opcode</c>) into the FTP payload header (byte 5).
+    /// </summary>
+    /// <param name="packet">Target <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="offset">Originating request opcode to write.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void WriteOriginOpCode(this FileTransferProtocolPacket packet, in FtpOpcode offset)
     {
         packet.Payload.Payload[5] = (byte)offset;
     }
 
+    /// <summary>
+    /// Reads the originating request opcode (<c>req_opcode</c>) from the FTP payload header (byte 5).
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="offset">When this method returns, contains the originating request opcode.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void ReadOriginOpCode(this FileTransferProtocolPacket packet, out FtpOpcode offset)
     {
         offset = (FtpOpcode)packet.Payload.Payload[5];
     }
 
+    /// <summary>
+    /// Reads the originating request opcode (<c>req_opcode</c>) from the FTP payload header (byte 5).
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <returns>The originating request opcode.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static FtpOpcode ReadOriginOpCode(this FileTransferProtocolPacket packet)
     {
         return (FtpOpcode)packet.Payload.Payload[5];
     }
 
+    /// <summary>
+    /// Writes the <c>burst_complete</c> flag into the FTP payload header (byte 6).
+    /// </summary>
+    /// <param name="packet">Target <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="complete">Non-zero (<c>1</c>) if the burst read is complete; <c>0</c> otherwise.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void WriteBurstComplete(this FileTransferProtocolPacket packet, in byte complete)
     {
         packet.Payload.Payload[6] = complete;
     }
 
+    /// <summary>
+    /// Reads the raw <c>burst_complete</c> byte from the FTP payload header (byte 6).
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="complete">When this method returns, contains the raw <c>burst_complete</c> value.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void ReadBurstComplete(this FileTransferProtocolPacket packet, out byte complete)
     {
         complete = packet.Payload.Payload[6];
     }
 
+    /// <summary>
+    /// Reads the <c>burst_complete</c> flag from the FTP payload header (byte 6) as a boolean.
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <returns><see langword="true"/> if the <c>burst_complete</c> byte is non-zero; otherwise, <see langword="false"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool ReadBurstComplete(this FileTransferProtocolPacket packet)
     {
         return packet.Payload.Payload[6] != 0;
     }
 
+    /// <summary>
+    /// Writes the reserved padding byte into the FTP payload header (byte 7).
+    /// </summary>
+    /// <param name="packet">Target <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="padding">Padding byte value.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void WritePadding(this FileTransferProtocolPacket packet, in byte padding)
     {
         packet.Payload.Payload[7] = padding;
     }
 
+    /// <summary>
+    /// Reads the reserved padding byte from the FTP payload header (byte 7).
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="padding">When this method returns, contains the padding byte value.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void ReadPadding(this FileTransferProtocolPacket packet, out byte padding)
     {
         padding = packet.Payload.Payload[7];
     }
 
+    /// <summary>
+    /// Reads the reserved padding byte from the FTP payload header (byte 7).
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <returns>The padding byte value.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static byte ReadPadding(this FileTransferProtocolPacket packet)
     {
         return packet.Payload.Payload[7];
     }
 
+    /// <summary>
+    /// Writes the 32-bit file or directory offset into the FTP payload header (bytes 8–11).
+    /// </summary>
+    /// <param name="packet">Target <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="offset">Offset value to write.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void WriteOffset(this FileTransferProtocolPacket packet, in uint offset)
     {
         Unsafe.As<byte, uint>(ref packet.Payload.Payload[8]) = offset;
     }
 
+    /// <summary>
+    /// Reads the 32-bit file or directory offset from the FTP payload header (bytes 8–11).
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="offset">When this method returns, contains the offset value.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void ReadOffset(this FileTransferProtocolPacket packet, out uint offset)
     {
         offset = Unsafe.As<byte, uint>(ref packet.Payload.Payload[8]);
     }
 
+    /// <summary>
+    /// Reads the 32-bit file or directory offset from the FTP payload header (bytes 8–11).
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <returns>The offset value.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static uint ReadOffset(this FileTransferProtocolPacket packet)
     {
@@ -308,6 +525,11 @@ public static class MavlinkFtpHelper
 
     #region Data section
 
+    /// <summary>
+    /// Copies raw bytes into the FTP payload data section (starting at byte 12) and updates the header <c>size</c> field.
+    /// </summary>
+    /// <param name="packet">Target <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="data">Source bytes to copy (at most <see cref="MaxDataSize"/> bytes).</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void WriteData(this FileTransferProtocolPacket packet, in ReadOnlySpan<byte> data)
     {
@@ -315,6 +537,11 @@ public static class MavlinkFtpHelper
         packet.WriteSize((byte)data.Length);
     }
 
+    /// <summary>
+    /// Writes a single byte into the FTP payload data section (byte 12) and sets the header <c>size</c> to <c>1</c>.
+    /// </summary>
+    /// <param name="packet">Target <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="firstByte">Byte value to write (for example, a <see cref="NackError"/> code).</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void WriteDataAsByte(this FileTransferProtocolPacket packet, in byte firstByte)
     {
@@ -322,6 +549,11 @@ public static class MavlinkFtpHelper
         packet.WriteSize(sizeof(byte));
     }
 
+    /// <summary>
+    /// Writes a 32-bit signed integer into the FTP payload data section (bytes 12–15) and sets the header <c>size</c> to <c>4</c>.
+    /// </summary>
+    /// <param name="packet">Target <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="data">32-bit signed integer value to write.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void WriteDataAsInt(this FileTransferProtocolPacket packet, in int data)
     {
@@ -330,6 +562,13 @@ public static class MavlinkFtpHelper
         packet.WriteSize(sizeof(int));
     }
 
+    /// <summary>
+    /// Writes two bytes into the FTP payload data section (bytes 12–13) and sets the header <c>size</c> to <c>2</c>
+    /// (for example, <see cref="NackError.FailErrno"/> and its filesystem error code).
+    /// </summary>
+    /// <param name="packet">Target <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="firstByte">First data byte.</param>
+    /// <param name="secondByte">Second data byte.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void WriteDataAsTwoByte(this FileTransferProtocolPacket packet, in byte firstByte, in byte secondByte)
     {
@@ -338,6 +577,11 @@ public static class MavlinkFtpHelper
         packet.WriteSize(sizeof(byte) * 2);
     }
 
+    /// <summary>
+    /// Returns a read-only span covering the FTP payload data section (starting at byte 12) sized by the header <c>size</c> field.
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="data">When this method returns, contains a span over the packet's data bytes.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void ReadData(this FileTransferProtocolPacket packet, out ReadOnlySpan<byte> data)
     {
@@ -345,6 +589,12 @@ public static class MavlinkFtpHelper
         data = packet.Payload.Payload.AsSpan(12, size);
     }
 
+    /// <summary>
+    /// Copies the FTP payload data section into an <see cref="IBufferWriter{T}"/> and advances it by the number of bytes read.
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="data">Destination buffer writer.</param>
+    /// <returns>Number of bytes copied from the packet.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static byte ReadData(this FileTransferProtocolPacket packet, IBufferWriter<byte> data)
     {
@@ -355,6 +605,12 @@ public static class MavlinkFtpHelper
         return size;
     }
 
+    /// <summary>
+    /// Copies the FTP payload data section into the specified <see cref="Memory{T}"/> buffer.
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="data">Destination memory buffer (must be at least <see cref="ReadSize(FileTransferProtocolPacket)"/> bytes long).</param>
+    /// <returns>Number of bytes copied from the packet.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static byte ReadData(this FileTransferProtocolPacket packet, Memory<byte> data)
     {
@@ -363,12 +619,22 @@ public static class MavlinkFtpHelper
         return size;
     }
 
+    /// <summary>
+    /// Reads the first byte of the FTP payload data section (byte 12, typically a <see cref="NackError"/> code).
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <returns>The byte at payload offset 12.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static byte ReadDataFirstByte(this FileTransferProtocolPacket packet)
     {
         return packet.Payload.Payload[12];
     }
 
+    /// <summary>
+    /// Reads the second byte of the FTP payload data section (byte 13, typically the filesystem error code for <see cref="NackError.FailErrno"/>).
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <returns>The byte at payload offset 13.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static byte ReadDataSecondByte(this FileTransferProtocolPacket packet)
     {
@@ -376,6 +642,11 @@ public static class MavlinkFtpHelper
     }
 
 
+    /// <summary>
+    /// Decodes the FTP payload data section as a string using <see cref="FtpEncoding"/>.
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <returns>The decoded string.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static string ReadDataAsString(this FileTransferProtocolPacket packet)
     {
@@ -383,6 +654,12 @@ public static class MavlinkFtpHelper
         return FtpEncoding.GetString(new ReadOnlySpan<byte>(packet.Payload.Payload, 12, size));
     }
 
+    /// <summary>
+    /// Decodes the FTP payload data section into a <see cref="Memory{T}"/> character buffer using <see cref="FtpEncoding"/>.
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="buffer">Destination character buffer.</param>
+    /// <returns>Number of characters written to <paramref name="buffer"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static byte ReadDataAsString(this FileTransferProtocolPacket packet, Memory<char> buffer)
     {
@@ -390,6 +667,11 @@ public static class MavlinkFtpHelper
         return (byte)FtpEncoding.GetChars(new ReadOnlySpan<byte>(packet.Payload.Payload, 12, size), buffer.Span);
     }
 
+    /// <summary>
+    /// Reads a 32-bit signed integer from the FTP payload data section (starting at byte 12, bounded by the header <c>size</c> field).
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <returns>The decoded 32-bit signed integer.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int ReadDataAsInt(this FileTransferProtocolPacket packet)
     {
@@ -398,6 +680,12 @@ public static class MavlinkFtpHelper
         return BitConverter.ToInt32(byteArr);
     }
 
+    /// <summary>
+    /// Decodes the FTP payload data section into a <see cref="Span{T}"/> character buffer using <see cref="FtpEncoding"/>.
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="buffer">Destination character span.</param>
+    /// <returns>Number of characters written to <paramref name="buffer"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static byte ReadDataAsString(this FileTransferProtocolPacket packet, Span<char> buffer)
     {
@@ -405,6 +693,12 @@ public static class MavlinkFtpHelper
         return (byte)FtpEncoding.GetChars(new ReadOnlySpan<byte>(packet.Payload.Payload, 12, size), buffer);
     }
 
+    /// <summary>
+    /// Decodes the FTP payload data section into an <see cref="IBufferWriter{T}"/> of characters using <see cref="FtpEncoding"/>.
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="data">Destination character buffer writer.</param>
+    /// <returns>Number of characters written to <paramref name="data"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static byte ReadDataAsString(this FileTransferProtocolPacket packet, IBufferWriter<char> data)
     {
@@ -413,6 +707,12 @@ public static class MavlinkFtpHelper
         return (byte)FtpEncoding.GetChars(span, data);
     }
 
+    /// <summary>
+    /// Encodes a character span with <see cref="FtpEncoding"/>, writes the resulting bytes into the FTP payload data section (starting at byte 12),
+    /// and updates the header <c>size</c> field.
+    /// </summary>
+    /// <param name="packet">Target <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="value">Characters to encode and write (at most <see cref="MaxDataSize"/> encoded bytes).</param>
     public static void WriteDataAsString(this FileTransferProtocolPacket packet, ReadOnlySpan<char> value)
     {
         var byteSize = FtpEncoding.GetByteCount(value);
@@ -430,12 +730,22 @@ public static class MavlinkFtpHelper
         }
     }
 
+    /// <summary>
+    /// Writes a 32-bit unsigned integer into the FTP payload data section (bytes 12–15) and sets the header <c>size</c> to <c>4</c>.
+    /// </summary>
+    /// <param name="packet">Target <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <param name="value">32-bit unsigned integer value to write (for example, a file size or CRC32 checksum).</param>
     public static void WriteDataAsUint(this FileTransferProtocolPacket packet, uint value)
     {
         MemoryMarshal.Write(new Span<byte>(packet.Payload.Payload, 12, 4), value);
         packet.WriteSize(sizeof(uint));
     }
 
+    /// <summary>
+    /// Reads a 32-bit unsigned integer from the first four bytes of the FTP payload data section (bytes 12–15).
+    /// </summary>
+    /// <param name="packet">Source <see cref="FileTransferProtocolPacket"/>.</param>
+    /// <returns>The 32-bit unsigned integer stored at payload offset 12.</returns>
     public static uint ReadDataAsUint(this FileTransferProtocolPacket packet)
     {
         return MemoryMarshal.Read<uint>(new ReadOnlySpan<byte>(packet.Payload.Payload, 12, 4));
@@ -444,6 +754,12 @@ public static class MavlinkFtpHelper
     #endregion
 
 
+    /// <summary>
+    /// Returns a human-readable error message corresponding to the specified <see cref="NackError"/> code.
+    /// </summary>
+    /// <param name="errorCode">MAVLink FTP NAK error code.</param>
+    /// <returns>Description string for <paramref name="errorCode"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="errorCode"/> is not a defined <see cref="NackError"/> value.</exception>
     public static string GetErrorMessage(NackError errorCode)
     {
         return errorCode switch
@@ -466,12 +782,24 @@ public static class MavlinkFtpHelper
     
     #region ServerFactory
 
+    /// <summary>
+    /// Registers <see cref="FtpServer"/> (<see cref="IFtpServer"/>) on the server device builder using
+    /// <see cref="MavlinkFtpServerConfig"/> loaded from the device configuration.
+    /// </summary>
+    /// <param name="builder">Server device builder.</param>
+    /// <returns>The same <paramref name="builder"/> instance for chaining.</returns>
     public static IServerDeviceBuilder RegisterFtp(this IServerDeviceBuilder builder)
     {
         builder.Register<IFtpServer>((identity, context,config) => new FtpServer(identity, config.Get<MavlinkFtpServerConfig>(), context));
         return builder;
     }
    
+    /// <summary>
+    /// Registers <see cref="FtpServer"/> (<see cref="IFtpServer"/>) on the server device builder with the specified configuration.
+    /// </summary>
+    /// <param name="builder">Server device builder.</param>
+    /// <param name="config">FTP server configuration.</param>
+    /// <returns>The same <paramref name="builder"/> instance for chaining.</returns>
     public static IServerDeviceBuilder RegisterFtp(this IServerDeviceBuilder builder, MavlinkFtpServerConfig config)
     {
         builder
@@ -479,6 +807,13 @@ public static class MavlinkFtpHelper
         return builder;
     }
     
+    /// <summary>
+    /// Registers <see cref="FtpServerEx"/> (<see cref="IFtpServerEx"/>) on top of <see cref="IFtpServer"/> using
+    /// <see cref="MavlinkFtpServerExConfig"/> loaded from the device configuration.
+    /// </summary>
+    /// <param name="builder">Server device builder.</param>
+    /// <param name="fileSystem">Optional filesystem abstraction; defaults to the host OS filesystem when <see langword="null"/>.</param>
+    /// <returns>The same <paramref name="builder"/> instance for chaining.</returns>
     public static IServerDeviceBuilder RegisterFtpEx(this IServerDeviceBuilder builder, IFileSystem? fileSystem = null)
     {
         builder
@@ -486,6 +821,13 @@ public static class MavlinkFtpHelper
         return builder;
     }
     
+    /// <summary>
+    /// Registers <see cref="FtpServerEx"/> (<see cref="IFtpServerEx"/>) on top of <see cref="IFtpServer"/> with the specified configuration.
+    /// </summary>
+    /// <param name="builder">Server device builder.</param>
+    /// <param name="config">Extended FTP server configuration.</param>
+    /// <param name="fileSystem">Optional filesystem abstraction; defaults to the host OS filesystem when <see langword="null"/>.</param>
+    /// <returns>The same <paramref name="builder"/> instance for chaining.</returns>
     public static IServerDeviceBuilder RegisterFtpEx(this IServerDeviceBuilder builder, MavlinkFtpServerExConfig config, IFileSystem? fileSystem = null)
     {
         builder
@@ -493,8 +835,19 @@ public static class MavlinkFtpHelper
         return builder;
     }
 
+    /// <summary>
+    /// Resolves the registered <see cref="IFtpServer"/> service from the server device.
+    /// </summary>
+    /// <param name="factory">Server device instance.</param>
+    /// <returns>The registered <see cref="IFtpServer"/> instance.</returns>
     public static IFtpServer GetFtp(this IServerDevice factory) 
         => factory.Get<IFtpServer>();
+
+    /// <summary>
+    /// Resolves the registered <see cref="IFtpServerEx"/> service from the server device.
+    /// </summary>
+    /// <param name="factory">Server device instance.</param>
+    /// <returns>The registered <see cref="IFtpServerEx"/> instance.</returns>
     public static IFtpServerEx GetFtpEx(this IServerDevice factory) 
         => factory.Get<IFtpServerEx>();
 

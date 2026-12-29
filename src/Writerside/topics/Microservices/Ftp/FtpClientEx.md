@@ -106,7 +106,7 @@ Provides a higher-level, convenience API over a low-level MAVLink FTP client.
 | `filePath`     | `string`             | Remote file path to download.                                                  |
 | `streamToSave` | `Stream`             | Destination stream that receives the downloaded bytes.                         |
 | `progress`     | `IProgress<double>?` | Optional progress reporter.                                                    |
-| `partSize`     | `byte`               | Maximum size of each read chunk. Must not exceed MavlinkFtpHelper.MaxDataSize. |
+| `partSize`     | `byte`               | Maximum size of each read chunk. Must not exceed [`MavlinkFtpHelper.MaxDataSize`](MavlinkFtpHelper.md#mavlinkftphelper). |
 | `cancel`       | `CancellationToken`  | Optional cancel token argument.                                                |
 
 | Parameter      | Type                  | Description                                                                    |
@@ -114,7 +114,7 @@ Provides a higher-level, convenience API over a low-level MAVLink FTP client.
 | `filePath`     | `string`              | Remote file path to download.                                                  |
 | `bufferToSave` | `IBufferWriter<byte>` | Destination buffer writer that receives the downloaded bytes.                  |
 | `progress`     | `IProgress<double>?`  | Optional progress reporter.                                                    |
-| `partSize`     | `byte`                | Maximum size of each read chunk. Must not exceed MavlinkFtpHelper.MaxDataSize. |
+| `partSize`     | `byte`                | Maximum size of each read chunk. Must not exceed [`MavlinkFtpHelper.MaxDataSize`](MavlinkFtpHelper.md#mavlinkftphelper). |
 | `cancel`       | `CancellationToken`   | Optional cancel token argument.                                                |
 
 #### `IFtpClientEx.UploadFile`
@@ -131,7 +131,7 @@ Provides a higher-level, convenience API over a low-level MAVLink FTP client.
 | `filePath`     | `string`             | Remote file path to download.                                                   |
 | `streamToSave` | `Stream`             | Destination stream that receives the downloaded bytes.                          |
 | `progress`     | `IProgress<double>?` | Optional progress reporter.                                                     |
-| `partSize`     | `byte`               | Maximum size of each burst chunk. Must not exceed MavlinkFtpHelper.MaxDataSize. |
+| `partSize`     | `byte`               | Maximum size of each burst chunk. Must not exceed [`MavlinkFtpHelper.MaxDataSize`](MavlinkFtpHelper.md#mavlinkftphelper). |
 | `cancel`       | `CancellationToken`  | Optional cancel token argument.                                                 |
 
 | Parameter      | Type                  | Description                                                                     |
@@ -139,7 +139,7 @@ Provides a higher-level, convenience API over a low-level MAVLink FTP client.
 | `filePath`     | `string`              | Remote file path to download.                                                   |
 | `bufferToSave` | `IBufferWriter<byte>` | Destination buffer writer that receives the downloaded bytes.                   |
 | `progress`     | `IProgress<double>?`  | Optional progress reporter.                                                     |
-| `partSize`     | `byte`                | Maximum size of each burst chunk. Must not exceed MavlinkFtpHelper.MaxDataSize. |
+| `partSize`     | `byte`                | Maximum size of each burst chunk. Must not exceed [`MavlinkFtpHelper.MaxDataSize`](MavlinkFtpHelper.md#mavlinkftphelper). |
 | `cancel`       | `CancellationToken`   | Optional cancel token argument.                                                 |
 
 #### `IFtpClientEx.RemoveDirectory`
