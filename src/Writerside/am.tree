@@ -84,6 +84,10 @@
             <toc-element topic="FtpResults.md"/>
         </toc-element>
         <toc-element topic="Gnss.md">
+            <toc-element toc-title="Client" topic="GnssClient.md"/>
+            <toc-element toc-title="ClientEx" topic="GnssClientEx.md">
+                <toc-element topic="GpsInfo.md"/>
+            </toc-element>
         </toc-element>
         <toc-element topic="Heartbeat.md">
             <toc-element toc-title="Client" topic="HeartbeatClient.md"/>

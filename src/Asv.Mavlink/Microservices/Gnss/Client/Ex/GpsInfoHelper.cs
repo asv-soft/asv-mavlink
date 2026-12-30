@@ -3,8 +3,15 @@ using Asv.Mavlink.Common;
 
 namespace Asv.Mavlink;
 
+/// <summary>
+/// Helper and extension methods for classifying DOP values and formatting GNSS enums for display.
+/// </summary>
 public static class GpsInfoHelper
 {
+    /// <summary>
+    /// Maps a numeric DOP value to <see cref="DopStatusEnum"/>.
+    /// </summary>
+    /// <param name="value">Numeric DOP value, or <c>null</c> if unknown.</param>
     public static DopStatusEnum GetDopStatus(double? value)
     {
         if (!value.HasValue) return DopStatusEnum.Unknown;
@@ -16,6 +23,10 @@ public static class GpsInfoHelper
         return DopStatusEnum.Poor;
     }
 
+    /// <summary>
+    /// Returns a localized detailed description of the DOP confidence level.
+    /// </summary>
+    /// <param name="src">DOP status value.</param>
     public static string GetDescription(this DopStatusEnum src)
     {
         switch (src)
@@ -38,6 +49,10 @@ public static class GpsInfoHelper
         }
     }
 
+    /// <summary>
+    /// Returns a localized short display name for a DOP status (for example, "Ideal", "Good", "Unknown").
+    /// </summary>
+    /// <param name="src">DOP status value.</param>
     public static string GetDisplayName(this DopStatusEnum src)
     {
         switch (src)
@@ -60,6 +75,10 @@ public static class GpsInfoHelper
         }
     }
 
+    /// <summary>
+    /// Returns a short display label for a fix type ("No GPS", "No Fix", "2D Fix", "3D Fix", "Dgps", "RTK Float", "RTK Fix", "Static", "Ppp", or "Unknown").
+    /// </summary>
+    /// <param name="fixType">GPS fix type.</param>
     public static string GetShortDisplayName(this GpsFixType fixType)
     {
         switch (fixType)
